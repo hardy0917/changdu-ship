@@ -28,7 +28,7 @@ export class Materials {
     else {
       m = new THREE.MeshStandardMaterial({ side, roughness: Math.min(1, d.rough), metalness: d.metal }); m.color.set(d.color); if (d.boost) m.color.multiplyScalar(d.boost)
       if (d.tex) {
-        const custom = /^[MD]\d\d/.test(d.tex), has = k => !custom || (d.maps ?? 'c').includes(k)
+        const custom = /^[MDKEY]\d\d/.test(d.tex), has = k => !custom || (d.maps ?? 'c').includes(k)
         m.map = this.texture(d.tex, 'c')
         if (has('n')) { m.normalMap = this.texture(d.tex, 'n'); m.normalScale.set(.8, .8) }
         if (has('r')) { m.roughnessMap = this.texture(d.tex, 'r'); m.roughness = d.rough }
@@ -42,7 +42,7 @@ export class Materials {
   }
   /** 每個實例微調色調、錯開窗戶圖案；大面積加低頻色差避免重複感 */
   tweak(m, name, d) {
-    const fac = TAG.facade.test(name), tint = TAG.tint.test(name), macro = !fac && !/^[MD]\d\d/.test(name) && !m.transparent
+    const fac = TAG.facade.test(name), tint = TAG.tint.test(name), macro = !fac && !/^[MDKEY]\d\d/.test(name) && !m.transparent
     if (!fac && !tint && !macro) return
     m.onBeforeCompile = s => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTint; varying vec3 vLoc;')

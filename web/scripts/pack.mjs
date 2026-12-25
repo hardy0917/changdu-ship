@@ -26,7 +26,7 @@ for (const f of fs.readdirSync(B).filter(f => f.endsWith('.meta.json'))) {
     e.v = Math.round(fs.statSync(src).mtimeMs).toString(36); meta.files[g] = e
     console.log(code, g, (fs.statSync(src).size / 1e6).toFixed(1), '->', (e.size / 1e6).toFixed(2), 'MB', e.inst ? `inst ${(e.inst / 1e6).toFixed(2)} MB` : '')
   }
-  for (const d of Object.values(meta.materials ?? {})) if (/^[MD]\d\d/.test(d.tex ?? '')) d.maps = ['c', 'n', 'r', 'e'].filter(k => fs.existsSync(path.join(root, 'web/public/tex', `${d.tex}_${k}.jpg`))).join('')
+  for (const d of Object.values(meta.materials ?? {})) if (/^[MDKEY]\d\d/.test(d.tex ?? '')) d.maps = ['c', 'n', 'r', 'e'].filter(k => fs.existsSync(path.join(root, 'web/public/tex', `${d.tex}_${k}.jpg`))).join('')
   man[code] = meta
 }
 fs.writeFileSync(mf, JSON.stringify(man)); console.log('manifest', Object.keys(man).sort().join(' '))

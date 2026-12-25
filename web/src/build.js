@@ -1,9 +1,8 @@
 import * as THREE from 'three'
 import { Model } from './model.js'
-import { MODULES, TUNE } from './ship.js'
-import { STAGES, STEPS } from './build-plan.js'
+import { MODULES, TUNE, CFG, STAGES, STEPS } from './ship.js'
 
-const POS = Object.fromEntries(MODULES.map(m => [m.id, m])), IDS = MODULES.map(m => m.id), SHIP = IDS.filter(i => i !== 'M13')
+const POS = Object.fromEntries(MODULES.map(m => [m.id, m])), IDS = MODULES.map(m => m.id), SHIP = IDS.filter(i => i !== CFG.axis)
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ss = x => (x = clamp(x), x * x * (3 - 2 * x)), lerp = (a, b, k) => a + (b - a) * k
 const V = (x, y, z) => new THREE.Vector3(x, z, -y)      // Blender → three
 const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647 })()
@@ -31,9 +30,10 @@ function patch(mat, U) {
   mat.customProgramCacheKey = () => `build|${key}`; return mat
 }
 
+export { POS, SHIP, clamp, ss, lerp, V, rnd }
 export class Build {
   constructor({ stage, models, mats, man, base }) {
-    Object.assign(this, { stage, models, mats, man, base, on: false, code: null, T: 0, front: [], play: false, speed: 1, now: 0, cutK: {}, cam: true }); this.X = new Model('X02', man.X02, mats, base)
+    Object.assign(this, { stage, models, mats, man, base, on: false, code: null, T: 0, front: [], play: false, speed: 1, now: 0, cutK: {}, cam: true }); this.X = new Model(CFG.yard, man[CFG.yard], mats, base)
     this.yard = new THREE.Group(); this.yard.visible = false; stage.scene.add(this.yard); this.yard.add(this.X.root)
   }
   get stages() { return this.code ? STEPS[this.code] : STAGES }
@@ -52,7 +52,7 @@ export class Build {
   groups(code) {
     const m = this.models[code]; if (!m?.ready) return []; if (m._bg?.n === m.objs.length) return m._bg; const st = STEPS[code], by = st.map(() => []), sk = []
     for (const o of m.objs) { let k = st.findIndex(s => s.p.some(q => { const [a, b] = q.split(':'); return a === o.part && (!b || o.name.startsWith(b)) })); if (k < 0) k = st.length - 1; (o.part === 'spine' || o.part === 'collar' ? sk : by[k]).push(o) }
-    const out = by.map((objs, i) => ({ m, code, objs, step: i, fx: st[i].fx, hot: st[i].fx === 'grow' || /ground|water|climate|lake|ice_core|plasma|fuel/.test(st[i].p.join()) ? 0 : 1, ...(objs.length ? this.bounds(objs, m) : {}) })).filter(g => g.objs.length); for (const g of out) if (g.fx === 'mid') { const c = (g.x0 + g.x1) / 2; g.x1 = (g.x1 - g.x0) / 2; g.x0 = c }
+    const out = by.map((objs, i) => ({ m, code, objs, step: i, fx: st[i].fx, hot: st[i].fx === 'grow' || /ground|water|climate|lake|ice|plasma|fuel|hole|disc|jet|mix|plume|hydrogen|land|ocean/.test(st[i].p.join()) ? 0 : 1, ...(objs.length ? this.bounds(objs, m) : {}) })).filter(g => g.objs.length); for (const g of out) if (g.fx === 'mid') { const c = (g.x0 + g.x1) / 2; g.x1 = (g.x1 - g.x0) / 2; g.x0 = c }
     if (sk.length) out.push({ m, code, objs: sk, step: 0, fx: 'x', hot: 1, skin: true, ...this.bounds(sk, m) }); out.n = m.objs.length; return m._bg = out
   }
   /** 算出每一組在目前時間軸上的起訖 */
@@ -60,7 +60,7 @@ export class Build {
     const n = SHIP.reduce((s, c) => s + (this.models[c]?.objs.length ?? 0), 0) + '|' + this.code; if (this._pn === n) return this.P; this._pn = n; const P = this.P = [], put = (g, a, b, o) => P.push({ ...g, a, b, ...o })
     if (this.code) { for (const g of this.groups(this.code)) put(g, g.step + (g.skin ? .02 : .06), g.step + (g.skin ? .5 : .8)); return P }
     for (const c of SHIP) for (const g of this.groups(c)) {
-      if (g.skin) { const x0 = this.models[c].x0; put(g, 2.05, 2.86, { fx: 'mid', x0: -x0, x1: 250, sweep: 1 }); continue }
+      if (g.skin) { const x0 = this.models[c].x0; put(g, ...CFG.sweep, { fx: 'mid', x0: -x0, x1: 250, sweep: 1 }); continue }
       let a = null; STAGES.forEach((s, i) => { for (const [m, s0, s1, t0 = 0, t1 = 1] of s.do ?? []) if (m === c && g.step >= s0 && g.step < s1 && !a) { const w = (t1 - t0) / (s1 - s0), k = t0 + (g.step - s0) * w; a = [i + .05 + k * .82, i + .05 + Math.min(t1, k + w * 1.12) * .82] } })
       if (a) put(g, ...a)
     }
@@ -90,14 +90,16 @@ export class Build {
     for (const c of this.code ? [this.code] : SHIP) { const to = this.code ? (last ? 0 : 1) : st.cut?.includes(c) ? 1 : 0, k = this.cutK[c] ?? (this.code ? 1 : 0); if (k !== to) { const s = dt / 1.6; this.cutK[c] = Math.abs(to - k) <= s ? to : k + Math.sign(to - k) * s; this.ch = true } else this.cutK[c] = k }
     const seen = new Set()
     for (const g of this.plan()) {
-      const p = clamp((T - g.a) / (g.b - g.a)), ck = this.cutK[g.code] ?? 0, inside = !!this.code || act.has(g.code) || ck > 0 || (p > 0 && p < 1); g.p = p; seen.add(g.m)
+      const p = clamp((T - g.a) / (g.b - g.a)), ck = this.cutK[g.code] ?? 0, inside = !!this.code || this.bare(g.code) || act.has(g.code) || ck > 0 || (p > 0 && p < 1); g.p = p; seen.add(g.m)
       if (p > 0 && p < 1) this.front.push(g)
       for (const o of g.objs) this.pose(o, g, p, ck, inside)
     }
     for (const m of seen) { m.cut = (this.cutK[m.code] ?? 0) > .5; const a = this.spin(m.code); if (a !== m.angle) { m.angle = a; for (const o of m.objs) if (o.spin) { o.sp.rotation.x = a * o.spin; o.sp.updateMatrix() } this.sp = true } }
     if (!this.code) this.scene(dt); this.sparks(dt); return this.ch
   }
-  spin(c) { return c === 'M06' ? this.angB ?? 0 : this.angA ?? 0 }
+  /** 還沒封殼、裡面看得到的艙段 */
+  bare() { return false }
+  spin(c) { return CFG.spinB.includes(c) ? this.angB ?? 0 : this.angA ?? 0 }
   // ---------------------------------------------------------- 船場
   copy(name) { const o = this.X.objs.find(q => q.name.startsWith(name)), g = new THREE.Group(); for (const q of o.meshes) { const m = new THREE.Mesh(q.geometry, q.material); m.matrixAutoUpdate = false; m.matrix.copy(q.matrix); m.castShadow = q.castShadow; m.receiveShadow = q.receiveShadow; g.add(m) } return g }
   swarm(name, n) { const o = this.X.objs.find(q => q.name.startsWith(name)); return o.meshes.map(q => { const m = new THREE.InstancedMesh(q.geometry, q.material, n); m.userData.l = q.matrix.clone(); m.frustumCulled = false; this.yard.add(m); return m }) }
@@ -123,11 +125,12 @@ export class Build {
       const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)), l = this.gh[c] = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#6fa8e8', transparent: true, opacity: 0, depthWrite: false })); l.position.x = m.x0; l.frustumCulled = false; this.yard.add(l)
     }
   }
+  get pp() { return { x: -243, r0: '9.', r1: '17.', len: '300.' } }
   plume() {
     const g = new THREE.CylinderGeometry(1, 1, 1, 40, 40, true).rotateZ(Math.PI / 2).translate(-.5, 0, 0)
     this.pl = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: this.mats.time, k: { value: 0 } },
-      vertexShader: 'varying float u; varying vec3 n,w; void main(){ u=clamp(-position.x,0.,1.); vec3 p=position; float r=9.+17.*pow(u,.7); p.yz*=r; p.x*=300.; vec4 m=modelViewMatrix*vec4(p,1.); n=normalMatrix*vec3(0.,position.yz); w=-m.xyz; gl_Position=projectionMatrix*m; }',
-      fragmentShader: 'uniform float t,k; varying float u; varying vec3 n,w; void main(){ float f=pow(abs(dot(normalize(n),normalize(w))),2.2); float s=.72+.28*sin(u*46.-t*26.)*sin(u*17.-t*11.); gl_FragColor=vec4(mix(vec3(1.,.86,1.),vec3(.42,.3,1.),smoothstep(0.,.35,u))*f*s*pow(max(0.,1.-u),1.7)*k,1.); }' })); this.pl.frustumCulled = false; this.pl.position.x = -243; this.yard.add(this.pl)
+      vertexShader: `varying float u; varying vec3 n,w; void main(){ u=clamp(-position.x,0.,1.); vec3 p=position; float r=${this.pp.r0}+${this.pp.r1}*pow(u,.7); p.yz*=r; p.x*=${this.pp.len}; vec4 m=modelViewMatrix*vec4(p,1.); n=normalMatrix*vec3(0.,position.yz); w=-m.xyz; gl_Position=projectionMatrix*m; }`,
+      fragmentShader: 'uniform float t,k; varying float u; varying vec3 n,w; void main(){ float f=pow(abs(dot(normalize(n),normalize(w))),2.2); float s=.72+.28*sin(u*46.-t*26.)*sin(u*17.-t*11.); gl_FragColor=vec4(mix(vec3(1.,.86,1.),vec3(.42,.3,1.),smoothstep(0.,.35,u))*f*s*pow(max(0.,1.-u),1.7)*k,1.); }' })); this.pl.frustumCulled = false; this.pl.position.x = this.pp.x; this.yard.add(this.pl)
   }
   initSparks() {
     const n = 420, g = new THREE.BufferGeometry(); this.sk = { n, p: new Float32Array(n * 3), l: new Float32Array(n), life: Array.from({ length: n }, () => rnd()) }; g.setAttribute('position', new THREE.BufferAttribute(this.sk.p, 3)); g.setAttribute('l', new THREE.BufferAttribute(this.sk.l, 1))
@@ -183,7 +186,7 @@ export class Build {
   pOf(k) { const [c, part] = k.split(':'); return this.P?.find(g => g.code === c && g.objs.some(q => q.part === part))?.p ?? 0 }
   tag(k, o, until) {
     const [c, part] = k.split(':'); if (part) { const m = this.models[c], g = m?.ready && this.P?.find(g => g.code === c && g.objs.some(q => q.part === part && q.grp.visible)); return !!g && g.p > (g.fx === 'a' || g.fx === 'out' ? .75 : .3) && !(until && this.pOf(until) > .35) && !!m.anchor(part, o) }
-    if (POS[k]) { o.set(this.models[k]?.x0 ?? 0, k === 'M13' ? 4 : k === 'M10' ? 40 : POS[k].r * .8, k === 'M13' ? 3 : k === 'M10' ? 40 : POS[k].r * .3); return k === 'M13' || this.P?.some(g => g.code === k && !g.skin && g.p > .04) }
+    const ax = k === CFG.axis; if (POS[k]) { o.set(this.models[k]?.x0 ?? 0, ax ? 4 : k === 'M10' ? 40 : POS[k].r * .8, ax ? 3 : k === 'M10' ? 40 : POS[k].r * .3); return ax || this.P?.some(g => g.code === k && !g.skin && g.p > .04) }
     if (/^gantry/.test(k)) { const g = this.G?.['ABC'.indexOf(k[6])]; if (!g?.visible) return false; o.set(g.position.x, 53, 0); return true }
     if (k === 'tug' || k === 'tanker') { const p = k === 'tug' ? this.tugP : this.tanP; if (!p) return false; o.copy(p); return true }
     if (k === 'wheel') { const w = this.W?.[1]; if (!w?.visible) return false; o.copy(w.position); return true }
@@ -199,6 +202,6 @@ export class Build {
   seek(T) { this.T = clamp(T, 0, this.stages.length - 1e-4); this.jump = this.snap = true }
   tick(dt) { if (!this.play || this.wait) return false; const a = this.idx; this.T += dt * this.speed / this.secs; if (this.T >= this.stages.length) { this.T = this.stages.length - 1e-4; this.play = false } return this.idx !== a || !this.play }
   year() { const [a, b] = this.stageNow.y; return Math.round(lerp(a, b, clamp((this.T - this.idx) / .9))) }
-  progress(c) { let s = 0, n = 0; for (const g of this.P ?? []) if (c === 'M13' ? g.skin : g.code === c && !g.skin) { s += g.p ?? 0; n++ } return n ? s / n : 0 }
+  progress(c) { let s = 0, n = 0; for (const g of this.P ?? []) if (c === CFG.axis ? g.skin : g.code === c && !g.skin) { s += g.p ?? 0; n++ } return n ? s / n : 0 }
   lights() { const c = this.code ?? (this.stageNow.sun ? this.stageNow.cut[0] : null); const cold = this.code && /M1[12]/.test(c) && this.idx < 5; return c ? [cold ? this.man[c].lights.map(l => ({ ...l, color: '#dfe8ff', power: l.power * .3 })) : this.man[c].lights, this.models[c].x0, TUNE[c]?.light ?? 1] : null }
 }

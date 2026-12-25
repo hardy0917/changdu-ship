@@ -56,3 +56,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 @media(max-width:820px){#btl{gap:6px}#btl button{height:44px;padding:0 11px;font-size:14px}#btb,#btn,#bts{font-size:0!important;min-width:40px!important}#btb::after{content:"‹";font-size:20px}#btn::after{content:"›";font-size:20px}#bts{display:none}#btw{padding:0 10px;gap:8px;height:44px}#bty{min-width:0;font-size:13px}#btl #btp{min-width:54px}#bar>button#how{background:var(--sig)}}
 #panel .bh{word-break:keep-all;overflow-wrap:anywhere}.bld #strip g.on path{fill:#ff5a1f}
 @media(max-width:820px){#bar>#bg{display:none}}
+
+#ships{display:flex;background:#1b1f24e8;border-radius:8px;padding:3px}#ships button{min-height:38px;padding:0 14px;border-radius:6px;font-size:15px;display:flex;gap:8px;align-items:baseline;white-space:nowrap;line-height:38px;color:var(--on)}#ships b{font-weight:700}#ships span{font:500 13px var(--num);opacity:.8}#ships button:hover{background:#343a42}#ships button[aria-pressed=true]{background:#f1efe9;color:#14171b}
+@media(max-width:820px){#home{display:none}#ships{flex:1}#ships button{flex:1;justify-content:center;padding:0 6px}}
+@view-transition{navigation:auto}
+.how2.lay{background:none;color:var(--ink);border:1px solid var(--ink)}.how2.lay span{color:var(--mut)}.how2.lay:hover{background:var(--ink);color:var(--on)}.how2.lay:hover span{color:inherit}
+@media(max-width:820px){#top:has(#crumb:not(:empty)) #ships span{display:none}#top:has(#crumb:not(:empty)) #ships{flex:0 1 auto}}

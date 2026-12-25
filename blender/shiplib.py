@@ -359,7 +359,7 @@ ST = _State()
 
 def reset(code):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    ST.code = code; ST.objs = []; ST.inst = []; ST.anchors = {}; ST.lights = []; ST.views = []; ST.detail = code.startswith('D')
+    ST.code = code; ST.objs = []; ST.inst = []; ST.anchors = {}; ST.lights = []; ST.views = []; ST.detail = code[0] in 'DE'
     ST.col = bpy.data.collections.new('ship'); bpy.context.scene.collection.children.link(ST.col)
 
 
@@ -404,7 +404,12 @@ def _mesh(b, name):
     if b.names and len(ax) == len(co):
         rr = np.repeat(np.array([bool(getattr(b, 'cyl_uv', False))] * n), lt); u = np.where(ax == 0, co[:, 1], co[:, 0]); v = np.where(ax == 2, co[:, 1], co[:, 2])
         if rr.any(): # 圓筒展開 UV：u=x, v=弧長
-            an = np.arctan2(co[:, 1], co[:, 2]); first = np.repeat(an[ls], lt); an = first + (an - first + math.pi) % TAU - math.pi; radr = getattr(b, 'cyl_uv'); u, v = co[:, 0], an * radr
+            cc = getattr(b, 'cyl_c', None); oy = oz = 0.      # cyl_c=[(頂點數上限, y, z)]：同一物件裡多個筒各自的軸心
+            if cc: k = np.searchsorted([q[0] for q in cc], vi, side='right'); k = np.minimum(k, len(cc) - 1); oy = np.array([q[1] for q in cc])[k]; oz = np.array([q[2] for q in cc])[k]
+            an = np.arctan2(co[:, 1] - oy, co[:, 2] - oz); first = np.repeat(an[ls], lt); an = first + (an - first + math.pi) % TAU - math.pi; radr = getattr(b, 'cyl_uv'); u, v = co[:, 0], an * radr
+        sc = getattr(b, 'sph_uv', None)
+        if sc is not None: # 球面經緯 UV：sc = 球心，軸朝 z
+            q = co - np.array(sc, np.float32)[:3]; an = np.arctan2(q[:, 1], q[:, 0]); first = np.repeat(an[ls], lt); an = first + (an - first + math.pi) % TAU - math.pi; u = an / TAU; v = .5 + np.arcsin(np.clip(q[:, 2] / np.maximum(1e-6, np.linalg.norm(q, axis=1)), -1, 1)) / math.pi
         uv = np.stack([u, v], 1) / tl + of; me.uv_layers.new(name='UVMap').data.foreach_set('uv', uv.astype(np.float32).ravel())
     return me
 
