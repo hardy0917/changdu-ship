@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314171b'/%3E%3Cpath d='M3 12l4-2v12l-4-2zM8 5h4l1 8v6l-1 8H8zM14 11h11v10H14z' fill='%23f1efe9'/%3E%3Cpath d='M26 9q4 3 4 7t-4 7z' fill='%23ff5a1f'/%3E%3C/svg%3E">
+<title>長渡號剖面圖</title>
+<meta name="claude:search" content="可以拆解的 50 公里世代飛船 3D 剖面圖。點選艙段進入內部，拉動滑桿逐層拆開，查看每個零件負責什麼，再放大到有人的比例。深色太空背景搭配白色說明欄。也叫宇宙飛船爆炸圖、互動剖面圖。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<canvas id="gl" aria-label="長渡號 3D 模型"></canvas>
+<svg id="lines" aria-hidden="true"></svg><div id="labels"></div>
+<header id="top"><button id="home" title="回到全船"><b>長渡號</b><span>50 公里世代飛船</span></button><nav id="crumb" aria-label="目前位置"></nav></header>
+<aside id="panel" aria-live="polite"></aside>
+<div id="tools">
+  <div id="flows" role="group" aria-label="系統流向"></div>
+  <div id="bar">
+    <label id="ex"><span>拆解</span><input id="exr" type="range" min="0" max="1" step="0.001" value="0" aria-label="拆解程度"><output id="exo">0%</output></label>
+    <button id="cmp" aria-pressed="false">比大小</button><button id="cut" aria-pressed="false">剖面</button><button id="spin" aria-pressed="true">自轉</button><button id="lab" aria-pressed="true">標籤</button><button id="bg" aria-pressed="false">淺色背景</button>
+  </div>
+  <div id="strip"></div>
+</div>
+<div id="tip" hidden></div><div id="busy" hidden><i></i><span></span></div>
+<div id="load"><div><h1>長渡號</h1><p id="lt">正在載入船體</p><div class="pb"><i id="lb"></i></div></div></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

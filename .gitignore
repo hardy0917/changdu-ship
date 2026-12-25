@@ -1,0 +1,9 @@
+node_modules/
+dist/
+/build/
+/blender/preview/
+__pycache__/
+*.pyc
+*.blend1
+.DS_Store
+Thumbs.db
