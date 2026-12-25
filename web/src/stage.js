@@ -88,6 +88,8 @@ export class Stage {
     if (this.shadowDirty > 0) { this.r.shadowMap.needsUpdate = true; this.shadowDirty-- }
     this.cp.render(dt)
   }
+  /** 預先編譯：要在合成器的畫布上編，參數才會跟實際繪製時一樣 */
+  compile() { const r = this.r, old = r.getRenderTarget(); r.setRenderTarget(this.cp.inputBuffer); const p = r.compileAsync(this.scene, this.cam); r.setRenderTarget(old); return p }
   setQuality(dpr, ao) { this.q = { dpr, ao }; this.r.setPixelRatio(dpr); this.ao.enabled = ao; this.resize() }
 }
 class Grade extends Effect { constructor() { super('Grade', `void mainImage(const in vec4 c,const in vec2 uv,out vec4 o){ vec3 k=pow(clamp(c.rgb,0.,1.),vec3(1./2.2)); float l=dot(k,vec3(.2126,.7152,.0722)); k=mix(vec3(l),k,1.2); k=mix(k,k*k*(3.-2.*k),.32); o=vec4(pow(clamp(k,0.,1.),vec3(2.2)),c.a); }`) } }

@@ -40,7 +40,7 @@ export class Model {
       if (e.inst_n) {
         q = new THREE.InstancedMesh(m.geometry, mat, e.inst_n); const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), M = new THREE.Matrix4()
         for (let i = 0, k = e.inst_off * 10; i < e.inst_n; i++, k += 10) { P.fromArray(inst, k); Q.fromArray(inst, k + 3); S.fromArray(inst, k + 7); q.setMatrixAt(i, M.compose(P, Q, S).multiply(local)) }
-        q.computeBoundingSphere()
+        q.computeBoundingSphere(); q.userData.piv = new THREE.Vector3().applyMatrix4(local.clone().invert())      // 實例底座中心 (建造動畫從這裡長出來)
       } else { q = new THREE.Mesh(m.geometry, mat); local.decompose(q.position, q.quaternion, q.scale) }
       const glow = mat.userData.glow, clear = mat.userData.clear; q.castShadow = !glow && !clear; q.receiveShadow = !glow; if (clear) q.renderOrder = glow ? 3 : 2
       q.updateMatrix(); q.matrixAutoUpdate = false; sp.add(q); o.meshes.push(q)
