@@ -18,15 +18,16 @@
   <div id="flows" role="group" aria-label="系統流向"></div>
   <div id="bar">
     <label id="ex"><span>拆解</span><input id="exr" type="range" min="0" max="1" step="0.001" value="0" aria-label="拆解程度"><output id="exo">0%</output></label>
-    <button id="how">怎麼蓋</button><button id="cmp" aria-pressed="false">比大小</button><button id="cut" aria-pressed="false">剖面</button><button id="spin" aria-pressed="true">自轉</button><button id="lab" aria-pressed="true">標籤</button><button id="bg" aria-pressed="false">淺色背景</button>
+    <button id="how">怎麼蓋</button><button id="bpb">藍圖</button><button id="cmp" aria-pressed="false">比大小</button><button id="cut" aria-pressed="false">剖面</button><button id="spin" aria-pressed="true">自轉</button><button id="lab" aria-pressed="true">標籤</button><button id="bg" aria-pressed="false">淺色背景</button>
   </div>
   <div id="btl" hidden><button id="btp">播放</button><button id="btb" aria-label="上一步">‹ 上一步</button><button id="btn" aria-label="下一步">下一步 ›</button><label id="btw"><input id="btr" type="range" min="0" max="14" step="0.001" value="0" aria-label="建造進度"><output id="bty"></output></label><button id="bts" title="播放速度">1×</button><button id="btx">結束</button></div>
   <div id="strip"></div>
 </div>
 <div id="ruler"><canvas></canvas><div id="rbar"><button data-ruler>‹ 回到 3D</button><button id="rprev" aria-label="小一點">小一點</button><label><input id="rr" type="range" min="0" max="1" step="0.0005" value="0" aria-label="比例尺"></label><button id="rnext" aria-label="大一點">大一點</button><output id="rout"></output></div></div>
+<div id="bp"><canvas aria-label="藍圖"></canvas><div id="bpbar"><button data-bp="">‹ 回到 3D</button><button id="bpp" aria-label="上一張">上一張</button><select id="bps" aria-label="選圖紙"></select><button id="bpn" aria-label="下一張">下一張</button><button id="bpo" aria-label="縮小">－</button><button id="bpi" aria-label="放大">＋</button><button id="bpf">整張</button></div></div>
 <div id="tip" hidden></div><div id="busy" hidden><i></i><span></span></div>
 <div id="load"><div><h1>長渡號</h1><p id="lt">正在載入船體</p><div class="pb"><i id="lb"></i></div></div></div>
-<script>{const u=location.search+location.hash,h=document.querySelector("#load h1");if(/#(build-)?[NFR]\d\d/.test(u)||/ship=tunan/.test(u)&&!/#(build-)?[A-Z]\d\d/.test(u))h.textContent="圖南號";else if(/#(build-)?[KE]\d\d/.test(u)||/ship=beiming/.test(u)&&!/#(build-)?[A-Z]\d\d/.test(u))h.textContent="北冥號"}</script>
+<script>{const u=location.search+location.hash,h=document.querySelector("#load h1");if(/#(build-|bp-)?[NFR]\d\d/.test(u)||/ship=tunan/.test(u)&&!/#(build-|bp-)?[A-Z]\d\d/.test(u))h.textContent="圖南號";else if(/#(build-|bp-)?[KE]\d\d/.test(u)||/ship=beiming/.test(u)&&!/#(build-|bp-)?[A-Z]\d\d/.test(u))h.textContent="北冥號"}</script>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>
