@@ -42,7 +42,7 @@ export const FLOWS = [
 /** 這艘船的名稱、文字與場景設定 */
 export const CFG = {
   key: 'beiming', fan: 24, cmpShort: ['earth', 'moon', 'changdu'], name: '北冥號', size: '75,000 km', title: '北冥號剖面圖', card: '比木星的一半還長的雪茄型飛船，用黑洞當引擎，載 1,200 億人', axis: 'K12', cmp: 'Y01', yard: 'Y02', yardName: '工地',
-  cmpPos: [0, 0, 0], cmpView: { target: [0, 100, -262], dist: 2350, az: -76, el: 9, fov: 34 }, cmpLab: [], cmpSelf: '北冥號　75,000 公里',
+  cmpPos: [0, 0, 0], cmpView: { target: [0, 0, -262], dist: 3000, az: -76, el: 9, fov: 34 }, cmpLab: [], cmpSelf: '北冥號　75,000 公里',
   drums: [[109, -18, 10], [48, -20, 10], [-24, -18, 12], [-128, -10, 5]].map((p, i) => ({ p, color: i === 3 ? '#ffb978' : '#fff1da', power: 1, reach: 30 })), spins: [], spinB: [], years: 3000, axisStage: 3, sweep: [3.05, 3.86], spinFrom: 0, strip: .52,
   ticks: Array.from({ length: 16 }, (_, i) => [500 - i * 500 / 15, i % 3 ? '' : `${(i * 5000).toLocaleString('en-US')}${i === 15 ? ' km' : ''}`]),
   h2: '一艘比半顆木星還長的船，拆開來看', intro: '北冥號長 75,000 公里，像一根雪茄，可以並排放下將近六顆地球。引擎是一顆頭髮粗細的黑洞。1,200 億人住在 18 座旋轉的圓筒裡，另外還有六座海洋，每一萬五千年走一站。',

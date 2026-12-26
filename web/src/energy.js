@@ -11,12 +11,13 @@ import { SHIPS } from './ship.js'
 import { prep } from './prep.js'
 import { Bench, playCard, playList } from './bench.js'
 import { Slosh } from './slosh.js'
+import { Layers, LayerCtl } from './layers.js'
 
 const $ = s => document.querySelector(s), BASE = import.meta.env.BASE_URL, reduce = matchMedia('(prefers-reduced-motion:reduce)').matches, phone = () => innerWidth <= 820
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 for (const [id, d] of [['fusion', D12], ['hole', K09], ['neutron', N10]]) GEN.find(g => g.id === id).parts = d.parts.filter(p => !['spine', 'collar'].includes(p.id))
 const S = { i: -1, part: null, metric: 'J', explode: 0, cut: true, labels: true, paper: false, mouse: null }, cur = { explode: 0, dim: 0, paper: 0 }
-let bench, slosh, stage, mats, man, models = {}, tween = null, hover = null, labs = [], tick = 0, lastPick = 0, job = 0
+let bench, slosh, layers, lay, stage, mats, man, models = {}, tween = null, hover = null, labs = [], tick = 0, lastPick = 0, job = 0
 const gen = () => GEN[S.i], model = () => models[gen()?.code], partOf = id => gen()?.parts.find(p => p.id === id)
 const stats = a => a?.length ? `<div class="st">${a.map(([k, v]) => `<div><b${[...String(v)].reduce((n, c) => n + (c > '⺀' ? 1 : .56), 0) > 7.2 ? ' class="s"' : ''}>${esc(v)}</b><span>${esc(k)}</span></div>`).join('')}</div>` : ''
 
@@ -24,8 +25,9 @@ const stats = a => a?.length ? `<div class="st">${a.map(([k, v]) => `<div><b${[.
 async function boot() {
   $('#ships').innerHTML = SHIPS.map(s => `<button data-ship="${s.key}" aria-pressed="false"><b>${s.name}</b></button>`).join('') + '<button aria-pressed="true" data-gen="-1"><b>能源<i>演變</i></b></button>'
   const [defs, m] = await Promise.all([fetch(`${BASE}materials.json`).then(r => r.json()), fetch(`${BASE}models/manifest.json`, { cache: 'no-cache' }).then(r => r.json())]); man = m
-  stage = new Stage($('#gl')); mats = new Materials(defs, BASE, Math.min(8, stage.r.capabilities.getMaxAnisotropy()))
-  mats.r = stage.r; mats.pump(); stage.busy = () => mats.pumping || Object.values(models).some(o => o.loading); slosh = new Slosh(stage, reduce); bench = new Bench({ stage, mats, reduce, onUI: () => ui(), info: (c, k) => { const L = gen().parts, i = L.findIndex(p => p.id === k), n = L.length, f = q => [q.id, q.name]; return { ...L[i], prev: f(L[(i - 1 + n) % n]), next: f(L[(i + 1) % n]) } }, onClose: quiet => { if (!quiet) { put(); ui(); layout() } } }); bench.codes = GEN.map(g => g.code)
+  Model.soft = !reduce; stage = new Stage($('#gl')); mats = new Materials(defs, BASE, Math.min(8, stage.r.capabilities.getMaxAnisotropy()))
+  mats.r = stage.r; mats.pump(); stage.busy = () => mats.pumping || Object.values(models).some(o => o.loading); slosh = new Slosh(stage, reduce); bench = new Bench({ stage, mats, reduce, onUI: () => ui(), info: (c, k) => partOf(k), onClose: quiet => { if (!quiet) { put(); bar(); ui(); layout() } } }); bench.codes = GEN.map(g => g.code)
+  layers = new Layers({ stage, reduce }); lay = new LayerCtl(layers, { model, part: () => S.part, expose: p => { if (S.cut && model().parts.get(p)?.objs.every(q => q.cut)) S.cut = false }, ready: () => model()?.cut === S.cut, pose: layPose, fly: v => fly(v, 1.1), ui: () => ui(), put, back: () => S.part && reveal(S.part) })
   $('#gens').innerHTML = GEN.map((g, i) => `<button data-gen="${i}" title="${g.name}"><i>${i + 1}</i><b>${g.short}</b></button>`).join('')
   bind(); const h = hash(); S.metric = h.metric; await open(h.i, h.part, true); if (h.play && h.part) playGo(`${gen().code}.${h.part}.${h.play}`); $('#load').classList.add('off'); setTimeout(() => $('#load').remove(), 900); requestAnimationFrame(loop)
 }
@@ -33,9 +35,10 @@ function hash() { const [a, p, play] = decodeURIComponent(location.hash.slice(1)
 
 // ------------------------------------------------------------ 換一代
 /** 把零件拿起來玩 */
-async function playGo(k) { if (!k) return bench.close(); const [c, p, m] = k.split('.'), i = GEN.findIndex(g => g.code === c); if (bench.on && i !== S.i) bench.close(true); if (i !== S.i) await open(i); if (S.i !== i || !models[c]?.ready) return; S.part = p; hover = null; S.mouse = null; $('#tip').hidden = true; bench.open(models[c], p, m); layout(); history.replaceState(null, '', `#${gen().id}.${p}.${m}`) }
+async function playGo(k) { if (!k) return bench.close(); const [c, p, m] = k.split('.'), i = GEN.findIndex(g => g.code === c); if (bench.on && (i !== S.i || m === 'take')) { bench.close(true); layout() } if (i !== S.i) await open(i); if (S.i !== i || !models[c]?.ready) return; if (S.part !== p) { lay.off(); S.part = p } hover = null; S.mouse = null; $('#tip').hidden = true; if (m === 'take' || !bench.open(models[c], p)) { ui(); return void lay.run('open') } lay.off(); layout(); history.replaceState(null, '', `#${gen().id}.${p}.flow`) }
+function layPose() { const d = stage.cam.position.clone().sub(stage.ctl.target).normalize(); if (layers.ax === 1 && d.y < .34) { d.y = 0; d.normalize().multiplyScalar(.94); d.y = .34 } return fit(d, layers, 0, .8, .9) }
 async function open(i, part = null, first = false) {
-  if (bench.on) bench.close(true)
+  if (bench.on) bench.close(true); lay.off()
   const tk = ++job; if (i === S.i && !first) { if (S.part) pick(null); return }
   S.i = i; S.part = null; S.explode = cur.explode = 0; S.cut = true; hover = null; $('#tip').hidden = true; tween = null; document.body.classList.toggle('ov', i < 0); $('#panel').scrollTop = 0; put(); ui(); layout()
   for (const o of Object.values(models)) o.root.visible = false; if (i < 0) return
@@ -46,10 +49,10 @@ async function open(i, part = null, first = false) {
   labels(); const p = home(); stage.ctl.target.copy(p.t); stage.cam.position.copy(p.t).addScaledVector(p.d.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -.35), p.r * 1.4); stage.cam.lookAt(p.t); fly(p, 1.7); bar()
   if (part && tk === job) pick(part)
 }
-const put = () => history.replaceState(null, '', S.i < 0 ? (S.metric === 'J' ? location.pathname : `#${S.metric}`) : `#${gen().id}${S.part ? '.' + S.part : ''}`)
+const put = () => history.replaceState(null, '', S.i < 0 ? (S.metric === 'J' ? location.pathname : `#${S.metric}`) : `#${gen().id}${S.part ? '.' + S.part : ''}${layers?.on ? '.take' : ''}`)
 function radius(o) { if (o._r) return o._r; const b = new THREE.Box3(); o.root.updateMatrixWorld(true); for (const q of o.objs) for (const m of q.meshes) { if (m.isInstancedMesh) { const s = m.boundingSphere.clone().applyMatrix4(m.matrixWorld); b.expandByPoint(s.center.clone().addScalar(s.radius * .6)); b.expandByPoint(s.center.clone().addScalar(-s.radius * .6)) } else { m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)) } } return o._r = b.getSize(new THREE.Vector3()).length() / 2 }
 /** 選零件：外框標出來，鏡頭靠過去 */
-function pick(id, fromView) { S.part = id && id !== S.part ? id : null; put(); ui(); $('#panel').scrollTop = 0; if (fromView) return; if (S.part) reveal(S.part); else fly(home(), 1.1) }
+function pick(id, fromView) { if (fromView && id && id === S.part) return void lay.tap(); lay.off(); S.part = id && id !== S.part ? id : null; put(); ui(); $('#panel').scrollTop = 0; if (fromView) return; if (S.part) reveal(S.part); else fly(home(), 1.1) }
 function reveal(id) {
   const o = model(), P = o?.parts.get(id); if (!P) return; if (S.cut && P.objs.every(q => q.cut)) S.cut = false
   const b = new THREE.Box3(), t = new THREE.Box3(); o.root.updateMatrixWorld(true); for (const q of P.objs) { if (S.cut && q.cut) continue; for (const m of q.meshes) { if (m.isInstancedMesh) { m.computeBoundingBox(); t.copy(m.boundingBox) } else { m.geometry.computeBoundingBox(); t.copy(m.geometry.boundingBox) } b.union(t.applyMatrix4(m.matrixWorld)) } } if (b.isEmpty()) return
@@ -97,7 +100,7 @@ function animate(o) {
 }
 
 // ------------------------------------------------------------ 說明欄與工具列
-function ui() { if (bench?.on) { const P = $('#panel'), y = P.dataset.b === bench.key + bench.mode ? P.scrollTop : 0; P.innerHTML = bench.panel(); P.scrollTop = y; P.dataset.b = bench.key + bench.mode; return } $('#panel').dataset.b = ''; $('#panel').innerHTML = S.i < 0 ? overview() : S.part ? partPage() : genPage(); bar(); if (S.i < 0) chart(); else labels() }
+function ui() { if (bench?.on) { const P = $('#panel'), y = P.dataset.b === bench.key ? P.scrollTop : 0; P.innerHTML = bench.panel(); P.scrollTop = y; P.dataset.b = bench.key; return } $('#panel').dataset.b = ''; $('#panel').innerHTML = S.i < 0 ? overview() : S.part ? partPage() : genPage(); bar(); if (S.i < 0) chart(); else labels() }
 const tagOf = g => `<span class="tg" style="--c:${TAG[g.tag][1]}">${TAG[g.tag][0]}</span>`
 function overview() {
   const m = METRIC.find(q => q.id === S.metric)
@@ -119,7 +122,7 @@ function genPage() {
     ${playList([g.code], () => '點開來玩')}<h3>零件 <small>${g.parts.length} 項，點一下看說明</small></h3><ol class="pl">${g.parts.map((p, k) => `<li><button data-part="${p.id}"><i>${k + 1}</i><b>${esc(p.name)}</b><span>${esc(p.role)}</span></button></li>`).join('')}</ol>${a ? `<div class="nav"><button data-gen="${i - 1}">上一代<br><b>${a.name}</b></button>${b ? `<button data-gen="${i + 1}">下一代<br><b>${b.name}</b></button>` : ''}</div>` : ''}`
 }
 const times = x => x >= 1.05 ? `${fmt.trip(x).replace(/ ?年$/, '')} 倍` : x > .95 ? '一樣' : `${+(x * 100).toPrecision(2)}%`
-function partPage() { const g = gen(), L = g.parts, k = L.findIndex(p => p.id === S.part), p = L[k], a = L[(k - 1 + L.length) % L.length], b = L[(k + 1) % L.length]; return `<button class="back" data-part="">‹ ${g.name}</button><h2>${esc(p.name)}</h2><div class="role">${esc(p.role)}</div><p>${esc(p.desc)}</p>${playCard(g.code, p.id)}${stats(p.specs)}<div class="nav"><button data-part="${a.id}">上一個<br><b>${esc(a.name)}</b></button><button data-part="${b.id}">下一個<br><b>${esc(b.name)}</b></button></div>` }
+function partPage() { const g = gen(), L = g.parts, k = L.findIndex(p => p.id === S.part), p = L[k], a = L[(k - 1 + L.length) % L.length], b = L[(k + 1) % L.length]; return `<button class="back" data-part="">‹ ${g.name}</button><h2>${esc(p.name)}</h2><div class="role">${esc(p.role)}</div>${lay.card()}<p>${esc(p.desc)}</p>${playCard(g.code, p.id)}${stats(p.specs)}<div class="nav"><button data-part="${a.id}">上一個<br><b>${esc(a.name)}</b></button><button data-part="${b.id}">下一個<br><b>${esc(b.name)}</b></button></div>` }
 function bar() {
   $('#exr').value = S.explode; $('#exr').style.setProperty('--v', `${S.explode * 100}%`); $('#exo').textContent = `${Math.round(S.explode * 100)}%`; $('#cut').setAttribute('aria-pressed', S.cut); $('#lab').setAttribute('aria-pressed', S.labels); $('#bg').setAttribute('aria-pressed', S.paper); document.body.classList.toggle('light', S.paper && S.i >= 0); $('#cut').hidden = !!model()?.ready && !model().objs.some(o => o.cut)
   document.querySelectorAll('#gens button').forEach((b, i) => { b.setAttribute('aria-current', i === S.i); if (i === S.i && phone()) b.parentNode.scrollTo({ left: b.offsetLeft - innerWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' }) }); document.title = S.i < 0 ? '能源演變：從化學火箭到中子星' : `${gen().name}｜能源演變`
@@ -152,28 +155,28 @@ function place(l, ex, ey, up) { l.y = l.y == null ? l.ty : l.y + (l.ty - l.y) * 
 
 // ------------------------------------------------------------ 互動
 function bind() {
-  document.addEventListener('click', e => { const t = e.target.closest('[data-gen],[data-part],[data-metric],[data-ship],[data-to],[data-play]'); if (!t) return; const d = t.dataset; if ('play' in d) return void playGo(d.play); if (bench.on && !d.ship && !d.to) bench.close(true); if (d.to) location.href = d.to; else if (d.ship) location.href = `./${d.ship === 'changdu' ? '' : `?ship=${d.ship}`}`; else if (d.metric) { S.metric = d.metric; put(); ui() } else if ('part' in d) pick(d.part || null); else open(+d.gen) })
+  document.addEventListener('click', e => { const t = e.target.closest('[data-gen],[data-part],[data-metric],[data-ship],[data-to],[data-play],[data-lay]'); if (!t) return; const d = t.dataset; if ('play' in d) return void playGo(d.play); if (d.lay) return void lay.run(d.lay); if (bench.on && !d.ship && !d.to) bench.close(true); if (d.to) location.href = d.to; else if (d.ship) location.href = `./${d.ship === 'changdu' ? '' : `?ship=${d.ship}`}`; else if (d.metric) { S.metric = d.metric; put(); ui() } else if ('part' in d) pick(d.part || null); else open(+d.gen) })
   for (const e of ['hashchange', 'popstate']) addEventListener(e, () => { const h = hash(); S.metric = h.metric; if (h.i !== S.i) open(h.i, h.part); else { S.part = h.part; ui() } }); addEventListener('resize', () => { stage.resize(); layout(); if (S.i >= 0 && model()?.ready && !bench.on) fly(home(), .4) })
-  $('#home').onclick = () => open(-1); $('#cut').onclick = () => { S.cut = !S.cut; bar(); fly(home(), 1.1) }; $('#lab').onclick = () => { S.labels = !S.labels; bar() }; $('#bg').onclick = () => { S.paper = !S.paper; bar() }; $('#prev').onclick = () => open(S.i - 1); $('#next').onclick = () => open(S.i === GEN.length - 1 ? -1 : S.i + 1)
-  $('#exr').addEventListener('input', e => { S.explode = +e.target.value; bar() }); $('#exr').addEventListener('change', () => fly(home(), 1))
+  $('#home').onclick = () => open(-1); $('#cut').onclick = () => { if (layers.on) { lay.off(); put(); ui() } S.cut = !S.cut; bar(); fly(home(), 1.1) }; $('#lab').onclick = () => { S.labels = !S.labels; bar() }; $('#bg').onclick = () => { S.paper = !S.paper; bar() }; $('#prev').onclick = () => open(S.i - 1); $('#next').onclick = () => open(S.i === GEN.length - 1 ? -1 : S.i + 1)
+  $('#exr').addEventListener('input', e => { if (layers.on) { lay.off(); put(); ui() } S.explode = +e.target.value; bar() }); $('#exr').addEventListener('change', () => fly(home(), 1))
   $('#labels').addEventListener('click', e => { const l = labs[e.target.closest('.lb')?.dataset.l]; if (l) pick(l.id) }); for (const [q, f] of [['#labels', t => labs[t.closest('.lb')?.dataset.l]?.id], ['#panel', t => t.closest('.pl [data-part]')?.dataset.part]]) { $(q).addEventListener('pointerover', e => { hover = f(e.target) ?? null }); $(q).addEventListener('pointerleave', () => hover = null) }
   addEventListener('keydown', e => { if (e.target.matches('input') && e.key.startsWith('Arrow')) return; if (e.key === 'Escape') S.part ? pick(null) : S.i >= 0 && open(-1); else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const s = e.key === 'ArrowRight' ? 1 : -1; if (S.part) { const L = gen().parts, k = L.findIndex(p => p.id === S.part); pick(L[(k + s + L.length) % L.length].id) } else open(clamp(S.i + s, -1, GEN.length - 1)) } })
   const c = $('#gl'); let dn = null, moved = false; c.addEventListener('pointerdown', e => { dn = [e.clientX, e.clientY]; moved = false }); c.addEventListener('pointermove', e => { const m = [e.clientX, e.clientY]; if (dn && Math.hypot(m[0] - dn[0], m[1] - dn[1]) > 5) moved = true; S.mouse = dn || e.pointerType === 'touch' ? null : m }); c.addEventListener('pointerleave', () => { S.mouse = null; hover = null; $('#tip').hidden = true })
   addEventListener('pointerup', e => { const d = dn; dn = null; if (!d || moved || e.target !== c || bench.on || S.i < 0 || !model()?.ready) return; const p = at(e.clientX, e.clientY); if (p) pick(p.id, true); else if (S.part) pick(null) }); stage.ctl.addEventListener('start', () => { tween = null })
 }
 const at = (x, y) => { const o = model(); for (const q of Object.values(models)) q.syncProxy(); const P = Model.byId.get(stage.pick(x, y)); return P?.model === o ? partOf(P.part) : null }
-const prox = id => { const o = model(), out = []; if (id && o?.ready) for (const q of o.parts.get(id)?.objs ?? []) if (q.sp.visible) out.push(...q.proxies.filter(p => p.visible)); return out }
+const prox = id => { const o = model(), out = []; if (id && layers.on && layers.part === id) return layers.proxies; if (id && o?.ready) for (const q of o.parts.get(id)?.objs ?? []) if (q.sp.visible) out.push(...q.proxies.filter(p => p.visible)); return out }
 
 // ------------------------------------------------------------ 每格
 let last = 0, fr = 0
 function loop(ms) {
   requestAnimationFrame(loop); const raw = ms - last, dt = Math.min(.1, raw / 1000 || .016); last = ms; if (S.i < 0) return; if (bench.on) { bench.frame(dt); stage.render(dt); stage.adapt(raw); return } const o = model(); if (!o?.ready || !o.root.visible) { stage.render(dt); return }
   const k = 1 - Math.exp(-dt * 5.5); if (tween) { tween.k = Math.min(1, tween.k + dt / tween.dur); tween.f(tween.k); if (tween.k >= 1) tween = null } stage.ctl.update(dt); mats.time.value += dt
-  cur.explode += (S.explode - cur.explode) * k; if (Math.abs(S.explode - cur.explode) < 5e-4) cur.explode = S.explode; if (o.pose(cur.explode, S.cut, 0)) tick = 4; animate(o); slosh.tick(dt, S.explode - cur.explode); if (tick > 0) { tick--; stage.shadowDirty = 1 }
+  cur.explode += (S.explode - cur.explode) * k; if (Math.abs(S.explode - cur.explode) < 5e-4) cur.explode = S.explode; if (o.pose(cur.explode, S.cut, 0) | o.tick(dt)) tick = 4; animate(o); layers.tick(dt); slosh.tick(dt, S.explode - cur.explode); if (tick > 0) { tick--; stage.shadowDirty = 1 }
   cur.paper = S.paper ? 1 : 0; stage.skyU.paper.value = cur.paper; cur.dim += ((S.part ? 1 : 0) - cur.dim) * k; stage.focus.uniforms.get('dim').value = cur.dim * .82; stage.focus.uniforms.get('odim').value = 0
-  if (S.mouse && !tween && ms - lastPick > 90 && !(S.mouse[0] === loop.x && S.mouse[1] === loop.y)) { lastPick = ms; [loop.x, loop.y] = S.mouse; const p = at(...S.mouse), t = $('#tip'); hover = p?.id ?? null; $('#gl').classList.toggle('hot', !!p); t.hidden = !p; if (p) { t.innerHTML = `<b>${esc(p.name)}</b>${esc(p.role)}`; t.style.transform = `translate(${Math.min(S.mouse[0] + 16, innerWidth - 290)}px,${Math.min(S.mouse[1] + 18, innerHeight - 90)}px)` } }
+  if (S.mouse && !tween && ms - lastPick > 90 && !(S.mouse[0] === loop.x && S.mouse[1] === loop.y)) { lastPick = ms; [loop.x, loop.y] = S.mouse; const p = at(...S.mouse), t = $('#tip'); hover = p?.id ?? null; $('#gl').classList.toggle('hot', !!p); t.hidden = !p; if (p) { t.innerHTML = `<b>${esc(p.name)}</b>${p.id !== S.part ? esc(p.role) : layers.on ? layers.k < layers.n - 1 ? '點一下，再開一層' : '點一下，合起來' : '點一下，打開第一層'}`; t.style.transform = `translate(${Math.min(S.mouse[0] + 16, innerWidth - 290)}px,${Math.min(S.mouse[1] + 18, innerHeight - 90)}px)` } }
   o.syncProxy(); stage.drawMask(prox(S.part), hover && hover !== S.part ? prox(hover) : []); stage.render(dt); draw()
   if (++fr > 60) stage.adapt(raw)
 }
-window.__en = { get bench() { return bench }, get slosh() { return slosh }, playGo, S, open, pick, get stage() { return stage }, models, GEN }
+window.__en = { get bench() { return bench }, get slosh() { return slosh }, get layers() { return layers }, get lay() { return lay }, playGo, S, open, pick, get stage() { return stage }, models, GEN }
 boot().catch(e => { console.error(e); $('#lt').textContent = `載入失敗：${e.message}` })

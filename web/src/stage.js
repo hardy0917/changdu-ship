@@ -91,6 +91,10 @@ export class Stage {
     const S = this.scene, walk = o => { if (!o.visible) return; if (o.matrixAutoUpdate) o.updateMatrix(); if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); else o.matrixWorld.copy(o.matrix); o.matrixWorldNeedsUpdate = false; const k = o.children; for (let i = 0; i < k.length; i++) walk(k[i]) }
     walk(S); S.matrixWorldAutoUpdate = false; try { this.cp.render(dt) } finally { S.matrixWorldAutoUpdate = true }
   }
+  /** 換畫面前先留一張現在的樣子，再慢慢淡掉，東西就不會突然消失 */
+  ghost(ms = 520) {
+    if (this.still) return; const c = this.gh ??= (() => { const e = document.createElement('canvas'); e.id = 'ghost'; this.r.domElement.after(e); return e })(), g = this.r.domElement; this.render(0); c.width = g.width; c.height = g.height; c.getContext('2d').drawImage(g, 0, 0); c.getAnimations().forEach(a => a.cancel()); c.style.display = 'block'; const a = c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }); a.onfinish = () => { c.style.display = 'none'; c.width = 1 }
+  }
   /** 取代 n8ao 內建的透明物件處理：只走看得到的物件，沒有的那一類就不畫 */
   clearParts(r) {
     const ao = this.ao, S = this.scene, bg = S.background, col = r.getClearColor(new THREE.Color()), al = r.getClearAlpha(), ad = r.autoClearDepth, L = [], kind = []; S.traverseVisible(o => { if (o.material) { const m = o.material; L.push(o); kind.push(o.userData.cannotReceiveAO ? 1 : !m.transparent || o.userData.treatAsOpaque ? 0 : m.depthWrite ? 2 : 1) } })

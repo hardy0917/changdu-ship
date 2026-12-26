@@ -194,7 +194,7 @@ export class Build {
     const q = this.ob?.[k]; if (!q?.grp.visible) return false; o.copy(q.grp.position); o.y += k === 'smelter' ? 14 : 8; return true
   }
   // ---------------------------------------------------------- 進出與時間
-  enter(code) { this.on = true; this.code = code ?? null; this._pn = null; this.cutK = code ? { [code]: 1 } : {}; this.yard.visible = !code; this.jump = this.snap = true }
+  enter(code) { for (const m of Object.values(this.models)) { m.ck = 0; for (const o of m.objs) m.seat(o) } this.on = true; this.code = code ?? null; this._pn = null; this.cutK = code ? { [code]: 1 } : {}; this.yard.visible = !code; this.jump = this.snap = true }
   leave() {
     this.on = false; this.play = false; this.yard.visible = false; if (this.sk) this.sk.m.visible = false
     for (const c of new Set([...IDS, this.code])) { const m = this.models[c]; if (!m) continue; for (const o of m.objs) { for (const q of o.meshes) { if (q.userData.mat) q.material = q.userData.mat; q.customDepthMaterial = undefined; q.visible = true } o.grp.position.set(0, 0, 0); o.grp.updateMatrix(); o._mv = false } m.explode = -1; m.cut = null; m.angle = NaN }
