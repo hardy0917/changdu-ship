@@ -42,7 +42,7 @@ export const FLOWS = [
 ]
 
 const link = (k, t) => `<li><b>${k}</b><span>${t}</span></li>`
-export const HOWTO = [link('點艙段', '直接切開看內部，每個零件都能再點'), link('拆解', '拉滑桿，外殼到內部一層層分開'), link('剖面', '切掉外殼看內部，關掉就是完整外觀'), link('系統', '看電、水、熱、人和貨物怎麼流動')].join('')
+export const HOWTO = [link('點艙段', '直接切開看內部，每個零件都能再點'), link('拆解', '拉滑桿，外殼到內部一層層分開'), link('剖面', '切掉外殼看內部，關掉就是完整外觀'), link('系統', '看電、水、熱、人和貨物怎麼流動'), link('拿起來', '零件能拆成小塊，燃料能晃、土能倒')].join('')
 /** 這艘船的名稱、文字與場景設定 */
 export const CFG = {
   key: 'changdu', name: '長渡號', size: '50 km', title: '長渡號剖面圖', card: '50 公里的世代飛船，聚變引擎，載 62 萬人飛 400 年', axis: 'M13', cmp: 'X01', yard: 'X02', yardName: '船塢',

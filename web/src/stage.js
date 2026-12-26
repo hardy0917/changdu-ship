@@ -23,7 +23,7 @@ class FocusEffect extends Effect {
 export class Stage {
   constructor(canvas) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: false, stencil: false }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NoToneMapping
-    this.q = { dpr: Math.min(devicePixelRatio, 2), ao: true }; r.setPixelRatio(this.q.dpr)
+    this.max = Math.min(devicePixelRatio, 2, Math.max(1, Math.sqrt(5.6e6 / (innerWidth * innerHeight)))); this.lv = 0; this.q = { dpr: this.max, ao: true }; r.setPixelRatio(this.q.dpr); r.debug.checkShaderErrors = import.meta.env.DEV
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(32, 1, .1, 5000); this.cam.position.set(200, 200, 700)
     const c = this.ctl = new OrbitControls(this.cam, canvas); c.enableDamping = true; c.dampingFactor = .07; c.rotateSpeed = .55; c.zoomSpeed = .9; c.zoomToCursor = true; c.maxPolarAngle = Math.PI * .97
     // 燈光：左前上方主光、右後冷光
@@ -34,7 +34,7 @@ export class Stage {
     this.mask = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }); this.over = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); this.pickRT = new THREE.WebGLRenderTarget(1, 1); this.overScene = new THREE.Scene(); this.pickScene = new THREE.Scene(); this.pickScene.background = null
     this.mSel = maskMat(1); this.mHov = maskMat(0); this.maskScene = new THREE.Scene()
     const cp = this.cp = new EffectComposer(r, { frameBufferType: THREE.HalfFloatType, multisampling: 4 }); this.rp = new RenderPass(this.scene, this.cam); cp.addPass(this.rp)
-    const ao = this.ao = new N8AOPostPass(this.scene, this.cam, 4, 4); Object.assign(ao.configuration, { screenSpaceRadius: true, aoRadius: 40, distanceFalloff: .25, intensity: 2.6, halfRes: true, depthAwareUpsampling: true, gammaCorrection: false }); ao.setQualityMode('Medium'); cp.addPass(ao)
+    const ao = this.ao = new N8AOPostPass(this.scene, this.cam, 4, 4); ao.renderTransparency = r => this.clearParts(r); Object.assign(ao.configuration, { screenSpaceRadius: true, aoRadius: 40, distanceFalloff: .25, intensity: 2.6, halfRes: true, depthAwareUpsampling: true, gammaCorrection: false }); ao.setQualityMode('Medium'); cp.addPass(ao)
     this.focus = new FocusEffect(this.mask.texture, this.over.texture); this.bloom = new BloomEffect({ intensity: .75, luminanceThreshold: 1.05, luminanceSmoothing: .3, mipmapBlur: true, radius: .72 })
     this.tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX }); cp.addPass(new EffectPass(this.cam, this.bloom)); cp.addPass(new EffectPass(this.cam, this.focus, this.tone, new Grade(), new VignetteEffect({ darkness: .42, offset: .32 }))); cp.addPass(new EffectPass(this.cam, new SMAAEffect({ preset: SMAAPreset.MEDIUM })))
     this.shift = new THREE.Vector4(); this.focusC = new THREE.Vector3(); this.shadowDirty = 2; this.resize()
@@ -66,7 +66,7 @@ export class Stage {
     const s = this.key.shadow.camera; s.left = s.bottom = -R; s.right = s.top = R; s.near = R * .5; s.far = R * 6; s.updateProjectionMatrix(); this.key.shadow.normalBias = R * .0011; this.key.target.updateMatrixWorld(); this.rim.target.updateMatrixWorld(); this.shadowDirty = 2
   }
   resize() {
-    const w = innerWidth, h = innerHeight; this.w = w; this.h = h; this.cp.setSize(w, h); this.cam.aspect = w / h; const d = this.r.getPixelRatio(), W = Math.round(w * d), H = Math.round(h * d); this.mask.setSize(W, H); this.over.setSize(W, H); this.focus.uniforms.get('px').value.set(d / W, d / H).multiplyScalar(1); this.offset()
+    const w = innerWidth, h = innerHeight; this.w = w; this.h = h; this.cp.setSize(w, h); this.cam.aspect = w / h; const d = this.r.getPixelRatio(), W = Math.round(w * d), H = Math.round(h * d); this._mk = 1; this.mask.setSize(W, H); this.over.setSize(W, H); this.focus.uniforms.get('px').value.set(d / W, d / H).multiplyScalar(1); this.offset()
   }
   /** 讓畫面主體落在面板以外的可視區中央 */
   setFree(l, t, r, b) { this.shift.set(l, t, r, b); this.offset() }
@@ -74,6 +74,7 @@ export class Stage {
   /** Blender 視角 → 距離 (確保水平/垂直都裝進可視區) */
   dist(v) { const hf = Math.tan(v.fov * Math.PI / 360), vf = hf * 760 / 1280, H = Math.tan(this.cam.fov * Math.PI / 360), W = H * this.w / this.h, s = this.shift; return v.dist * Math.max(hf / (W * (this.w - s.x - s.z) / this.w), vf / (H * (this.h - s.y - s.w) / this.h)) }
   drawMask(sel, hov) {
+    if (!sel.length && !hov.length) { if (!this._mk) return; this._mk = 0 } else this._mk = 1
     const r = this.r, old = r.getRenderTarget(); r.setRenderTarget(this.mask); r.setClearColor(0, 0); r.clear()
     if (sel.length || hov.length) { const ac = r.autoClear; r.autoClear = false; for (const [list, mat] of [[hov, this.mHov], [sel, this.mSel]]) if (list.length) { for (const p of list) { p._m = p.material; p.material = mat; p._par = p.parent; this.maskScene.children.push(p) } r.render(this.maskScene, this.cam); for (const p of list) p.material = p._m; this.maskScene.children.length = 0 } r.autoClear = ac }
     r.setRenderTarget(old)
@@ -86,10 +87,37 @@ export class Stage {
   render(dt) {
     const c = this.cam, d = c.position.distanceTo(this.ctl.target); c.near = Math.max(.01, d * .012); c.far = d * 12 + 1500; c.updateProjectionMatrix(); this.skyM.position.copy(c.position)
     if (this.shadowDirty > 0) { this.r.shadowMap.needsUpdate = true; this.shadowDirty-- }
-    this.cp.render(dt)
+    // 位置每格只算一次，看不到的整棵跳過（原本每格會重算四、五次）
+    const S = this.scene, walk = o => { if (!o.visible) return; if (o.matrixAutoUpdate) o.updateMatrix(); if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); else o.matrixWorld.copy(o.matrix); o.matrixWorldNeedsUpdate = false; const k = o.children; for (let i = 0; i < k.length; i++) walk(k[i]) }
+    walk(S); S.matrixWorldAutoUpdate = false; try { this.cp.render(dt) } finally { S.matrixWorldAutoUpdate = true }
+  }
+  /** 取代 n8ao 內建的透明物件處理：只走看得到的物件，沒有的那一類就不畫 */
+  clearParts(r) {
+    const ao = this.ao, S = this.scene, bg = S.background, col = r.getClearColor(new THREE.Color()), al = r.getClearAlpha(), ad = r.autoClearDepth, L = [], kind = []; S.traverseVisible(o => { if (o.material) { const m = o.material; L.push(o); kind.push(o.userData.cannotReceiveAO ? 1 : !m.transparent || o.userData.treatAsOpaque ? 0 : m.depthWrite ? 2 : 1) } })
+    S.background = null; r.autoClearDepth = false; r.setClearColor(0, 0); const u = ao.depthCopyPass.material.uniforms; u.depthTexture.value = ao.depthTexture; u.reverseDepthBuffer.value = false
+    for (const [k, rt] of [[1, ao.transparencyRenderTargetDWFalse], [2, ao.transparencyRenderTargetDWTrue]]) { r.setRenderTarget(rt); r.clear(true, true, true); ao.depthCopyPass.render(r); if (kind.includes(k)) { for (let i = 0; i < L.length; i++) L[i].visible = kind[i] === k; r.render(S, this.cam) } }
+    for (const o of L) o.visible = true; r.setClearColor(col, al); S.background = bg; r.autoClearDepth = ad
   }
   /** 預先編譯：要在合成器的畫布上編，參數才會跟實際繪製時一樣 */
-  compile() { const r = this.r, old = r.getRenderTarget(); r.setRenderTarget(this.cp.inputBuffer); const p = r.compileAsync(this.scene, this.cam); r.setRenderTarget(old); return p }
+  compile() { const r = this.r, old = r.getRenderTarget(); r.setRenderTarget(this.cp.inputBuffer); r.compile(this.scene, this.cam); r.setRenderTarget(old); const t = performance.now()
+    return new Promise(ok => { const f = () => r.info.programs.every(p => p.isReady()) || performance.now() - t > 8000 ? ok() : setTimeout(f, 12); setTimeout(f, 8) }) }      // 同一材質會有好幾個版本，要等全部編好
+  /** 依實際速度調整畫質：慢了就降一級，穩定順暢一陣子再升回來 */
+  adapt(raw) {
+    if (document.hidden || raw > 120 || raw < 1) return; const a = this.ad ??= { ms: 12, t: 0, ok: 0, cap: 0, was: 0, stop: 0 }; if (this.busy?.()) { a.t = 0; a.ms = 12; return }      // 背景還在載東西時不算
+    a.t += raw; a.stop -= raw; a.ms += (raw - a.ms) * Math.min(1, raw / 450); if (a.t < 1100) return
+    if (a.ms > 21.5 && this.lv < 4 && a.stop <= 0) {
+      if (a.was && a.ms > a.was * .93) { this.level(Math.max(0, this.lv - 1)); a.stop = 3e4; a.was = 0 }      // 降了也沒變快（例如螢幕本來就只有 30 格），就不要犧牲畫質
+      else { if (a.back) a.cap = this.lv + 1; a.was = a.ms; this.level(this.lv + 1) } a.t = a.ok = 0; a.ms = 15; a.back = false
+    } else if (a.ms < 17.6) { a.was = 0; a.ok += raw; if (this.lv > a.cap && a.ok > (a.ms < 10 ? 1500 : 6000)) { this.level(this.lv - 1); a.t = a.ok = 0; a.back = true } } else { a.ok = 0; if (a.was && a.ms < 21.5) a.was = 0 }
+  }
+  level(l) { this.lv = l; const m = this.max, ms = l < 3 ? 4 : 0; if (this.cp.multisampling !== ms) this.cp.multisampling = ms; this.setQuality(Math.max(.7, Math.min(m, [m, Math.max(1, m * .8), 1, 1, .75][l])), l < 2) }
+  /** 頂點資料分批送進顯示卡 */
+  async upload(list, next) {
+    const S = this.upS ??= new THREE.Scene(), r = this.r; let t = performance.now(); for (const p of list) {
+      if (p.geometry._up && (!p.isInstancedMesh || p._up)) continue; p.geometry._up = p._up = true; const v = p.visible, f = p.frustumCulled, old = r.getRenderTarget(); p.visible = true; p.frustumCulled = false; S.children = [p]; r.setRenderTarget(this.pickRT); r.render(S, this.cam); r.setRenderTarget(old); p.visible = v; p.frustumCulled = f; S.children = []
+      if (performance.now() - t > 5) { await next(); t = performance.now() }
+    }
+  }
   setQuality(dpr, ao) { this.q = { dpr, ao }; this.r.setPixelRatio(dpr); this.ao.enabled = ao; this.resize() }
 }
 class Grade extends Effect { constructor() { super('Grade', `void mainImage(const in vec4 c,const in vec2 uv,out vec4 o){ vec3 k=pow(clamp(c.rgb,0.,1.),vec3(1./2.2)); float l=dot(k,vec3(.2126,.7152,.0722)); k=mix(vec3(l),k,1.2); k=mix(k,k*k*(3.-2.*k),.32); o=vec4(pow(clamp(k,0.,1.),vec3(2.2)),c.a); }`) } }

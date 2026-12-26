@@ -21,6 +21,7 @@
 - 藍圖：三艘船共 71 張圖紙，有側視、俯視、縱剖面、橫剖面、拆解圖、尺寸線和零件表。線條直接從 3D 模型算出來，可以一直放大，點零件會標出來
 - 材料清單：每艘船 20 多種材料，寫了用多少、從哪裡來、怎麼做、用在哪一段。建造的每一步也列出用掉哪些材料，全部加起來剛好等於船的總重
 - 能源演變：從化學火箭到中子星的九代能源，每一代都有可以拆開的引擎，並比較能量、噴速、飛到隔壁恆星的時間和功率
+- 拿起來玩：每個零件都能再拆成小塊，拖出來轉、再裝回去。59 樣燃料、水和土可以裝進玻璃容器，搖晃會濺起來，倒過來會像沙漏一樣流，還能切換地球、月球和無重力
 - 拆解滑桿：從外殼到內部一層層分開，也能拆整艘船
 - 建造過程動畫：三艘船各有 14 個階段（長渡號 120 年、北冥號 3,000 年、圖南號 12,000 年），每個艙段也有自己的組裝步驟
 - 剖面、系統流向（電力、燃料、熱、水、空氣、人員、貨物、資料）
@@ -34,6 +35,12 @@
 | ![全船拆解](docs/images/ship-exploded.jpg) | ![住宅街區](docs/images/street.jpg) |
 | **建造中：焊接兩個大圓筒** | **建造中：在筒內蓋城市** |
 | ![焊接兩個大圓筒](docs/images/build-hull.jpg) | ![在筒內蓋城市](docs/images/build-city.jpg) |
+
+### 拿起來玩
+
+| 液氧槽翻過來 | 土石像沙漏一樣往下流 | 住宅拆成 46 塊 |
+|---|---|---|
+| ![液氧在玻璃槽裡晃動](docs/images/play-lox.jpg) | ![土石從沙漏瓶口流下](docs/images/play-soil.jpg) | ![住宅拆成小塊](docs/images/play-homes.jpg) |
 
 ### 藍圖
 
@@ -103,7 +110,7 @@ npm run pack -- M04
 
 第一行輸出預覽圖，第二行匯出 GLB 到 `build/`，最後把它壓縮成網站用的檔案。`M01`–`M13` 是艙段，`D01`–`D13` 是特寫，`X01` 是比大小用的參考物，`X02` 是船塢與工程船。北冥號對應的是 `K01`–`K12`、`E04`–`E12`、`Y01` 和 `Y02`；圖南號是 `N01`–`N12`、`F04`–`F10`、施工機器 `R01`–`R08`、`Z01` 和 `Z02`。能源演變的引擎是 `P01`–`P07`（沒有 `P05`，核融合用 `D12`，黑洞用 `K09`，中子星用 `N10`）。
 
-建造過程的階段、步驟和說明文字在 `web/src/build-plan.js`（長渡號）、`web/src/build-plan-b.js`（北冥號）和 `web/src/build-plan-c.js`（圖南號與施工機器），改完可以跑 `node scripts/check-build.mjs` 檢查有沒有漏掉零件。能源演變的說明與數字在 `web/src/energy-data.js`，用 `node scripts/check-energy.mjs` 檢查。
+建造過程的階段、步驟和說明文字在 `web/src/build-plan.js`（長渡號）、`web/src/build-plan-b.js`（北冥號）和 `web/src/build-plan-c.js`（圖南號與施工機器），改完可以跑 `node scripts/check-build.mjs` 檢查有沒有漏掉零件。能源演變的說明與數字在 `web/src/energy-data.js`，用 `node scripts/check-energy.mjs` 檢查。可以晃和可以倒的東西列在 `web/src/play-data.js`，用 `node scripts/check-play.mjs` 檢查；流動的計算在 `web/src/sim.worker.js`。
 
 `web/public/models/` 裡的 GLB 用 meshopt 壓縮過，重複物件另存在 `.inst.bin`，Blender 可能無法直接匯入。要在 Blender 裡使用，請先跑上面的 `--export`。少數有中文字的模型和貼圖腳本會讀取 Windows 的微軟正黑體，其他系統要自行改字型路徑。
 

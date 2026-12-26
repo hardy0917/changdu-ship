@@ -12,6 +12,10 @@ import { Ruler } from './ruler.js'
 import { Blueprint } from './blueprint.js'
 import { Bom } from './bomview.js'
 import { MAT } from './bom.js'
+import { prep } from './prep.js'
+import { tickNext } from './materials.js'
+import { Bench, playCard, playList } from './bench.js'
+import { Slosh } from './slosh.js'
 
 const $ = s => document.querySelector(s), BASE = import.meta.env.BASE_URL, reduce = matchMedia('(prefers-reduced-motion:reduce)').matches
 const INFO = Object.fromEntries(Object.entries(import.meta.glob('./data/*.json', { eager: true, import: 'default' })).map(([k, v]) => [k.match(/([A-Z]\d\d)\.json/)[1], v]))
@@ -20,7 +24,7 @@ const POS = Object.fromEntries(MODULES.map(m => [m.id, m])), IDS = MODULES.map(m
 const AX = CFG.axis, XC = CFG.cmp
 const S = { level: 'ship', code: null, part: null, explode: 0, cut: false, spin: true, labels: true, paper: { space: false, detail: true }, flow: null, cmp: false, mat: null }
 const cur = { explode: 0, paper: 0, spinA: 0, spinB: 0, dim: 0, odim: 0 }
-let bom, build, stage, mats, man, models = {}, flows, hover = null, tween = null, ready = false, lastPick = 0
+let bench, slosh, bom, build, stage, mats, man, models = {}, flows, hover = null, tween = null, ready = false, lastPick = 0
 const partInfo = (code, id) => INFO[code]?.parts.find(p => p.id === id)
 const partNo = (code, id) => INFO[code]?.parts.findIndex(p => p.id === id) + 1
 
@@ -28,26 +32,28 @@ const partNo = (code, id) => INFO[code]?.parts.findIndex(p => p.id === id) + 1
 async function boot() {
   document.title = CFG.title; $('#home b').textContent = $('#load h1').textContent = CFG.name; $('#gl').setAttribute('aria-label', `${CFG.name} 3D 模型`); $('#ships').innerHTML = SHIPS.map(s => `<button data-ship="${s.key}" aria-pressed="${s.key === CFG.key}"><b>${s.name}</b><span>${s.size}</span></button>`).join('') + '<button data-ship="energy" aria-pressed="false"><b>能源<i>演變</i></b></button>'
   const [defs, m] = await Promise.all([fetch(`${BASE}materials.json`).then(r => r.json()), fetch(`${BASE}models/manifest.json`, { cache: 'no-cache' }).then(r => r.json())]); man = m
-  stage = new Stage($('#gl')); mats = new Materials(defs, BASE, Math.min(8, stage.r.capabilities.getMaxAnisotropy())); flows = new Flows(stage.overScene)
+  stage = new Stage($('#gl')); mats = new Materials(defs, BASE, Math.min(8, stage.r.capabilities.getMaxAnisotropy())); flows = new Flows(stage.overScene); mats.r = stage.r; mats.pump(); stage.busy = () => mats.pumping || Object.values(models).some(o => o.loading); slosh = new Slosh(stage, reduce)
   for (const q of MODULES) if (man[q.id]) { const o = models[q.id] = new Model(q.id, man[q.id], mats, BASE); o.x0 = q.id === AX ? 0 : q.x; o.moveTo(o.x0); o.root.visible = q.id !== AX; stage.scene.add(o.root); stage.pickScene.add(o.proxy) }
   for (const c in man) INFO[c] ??= { id: c, name: c, tagline: '', summary: '', stats: [], parts: man[c].parts.map(id => ({ id, name: id, role: '', desc: '' })) }
   if (man[XC]) { const o = models[XC] = new Model(XC, man[XC], mats, BASE); o.x0 = 0; o.root.position.set(...CFG.cmpPos); o.root.updateMatrix(); o.root.visible = false; stage.scene.add(o.root); stage.pickScene.add(o.proxy) } else $('#cmp').hidden = true
   build = new ({ beiming: BuildK, tunan: BuildN }[CFG.key] ?? Build)({ stage, models, mats, man, base: BASE }); buildStrip(); buildFlows(); bom = new Bom(CFG.key, { mats, INFO, IDS, AX, STAGES, stats }); bom.build(stage.scene); bind(); layout()
   const list = IDS.filter(i => models[i] && i !== AX), tot = list.reduce((s, i) => s + models[i].size(['ext']), 0); let n = 0
   const deep = parseHash(); await Promise.all(list.map(i => models[i].load(['ext'], b => { n += b; $('#lb').style.width = `${n / tot * 100}%`; $('#lt').textContent = `正在載入船體 ${(n / 1e6).toFixed(1)} / ${(tot / 1e6).toFixed(1)} MB` })))
-  ready = true; const v = shipView(); place({ ...v, dist: v.dist * 1.35, az: v.az - 26, el: v.el + 8 })
-  if (deep.build) { S.level = 'ship'; startBuild(deep.code, deep.T) } else if (deep.bp) openBp(deep.code, deep.part); else if (deep.mat != null) { layout(); openMat(deep.mat) } else go(deep.level ? deep : { level: 'ship' }, { dur: 2.6 }); requestAnimationFrame(loop)
+  $('#lt').textContent = '正在準備畫面'; for (const i of list) await prep(models[i], stage, mats)
+  bench = new Bench({ stage, mats, reduce, onUI: () => ui(), info: (c, k) => { const L = INFO[c].parts, i = L.findIndex(p => p.id === k), n = L.length, f = q => [q.id, q.name]; return { ...L[i], prev: f(L[(i - 1 + n) % n]), next: f(L[(i + 1) % n]) } }, onClose: quiet => { if (!quiet) { put(); ui(); layout(); lights() } } }); bench.codes = Object.keys(INFO).filter(c => IDS.includes(c) || IDS.includes(INFO[c].host))
+  const v = shipView(); place({ ...v, dist: v.dist * 1.35, az: v.az - 26, el: v.el + 8 }); await tickNext(); stage.render(.016); await tickNext(); ready = true; mats.hold = () => !!tween || performance.now() - awake < 700 || cur.explode !== S.explode      // 第一次畫最慢，先在載入畫面後面畫好
+  if (deep.build) { S.level = 'ship'; startBuild(deep.code, deep.T) } else if (deep.bp) openBp(deep.code, deep.part); else if (deep.mat != null) { layout(); openMat(deep.mat) } else go(deep.level ? deep : { level: 'ship' }, { dur: 2.6 }).then(() => { if (deep.play && partInfo(deep.code, deep.part)) playGo(`${deep.code}.${deep.part}.${deep.play}`) }); requestAnimationFrame(loop)
   try { await stage.compile() } catch { }
   $('#load').classList.add('off'); setTimeout(() => $('#load').remove(), 900)
   if (S.level === 'ship' && !build.on && !S.bp) idle()
 }
 /** 外觀看得到之後，背景把內部也載好 */
-async function idle(force) { if (innerWidth <= 820 && !force) return; for (const i of IDS) if (models[i]) { await models[i].load(['ext', 'int']); await new Promise(r => setTimeout(r, 120)) } }
+async function idle(force) { if (innerWidth <= 820 && !force) return; for (const i of IDS) if (models[i]) { await models[i].load(['ext', 'int']); slosh.add(models[i]); await prep(models[i], stage, mats, (navigator.deviceMemory ?? 8) >= 8 && innerWidth > 1000, true); await new Promise(r => setTimeout(r, 120)) } }
 async function need(o, groups, what) {
   const tot = o.size(groups); if (!tot) return o.load(groups); let n = 0; const b = $('#busy'); b.hidden = false; const up = () => { b.firstChild.style.width = `${n / tot * 100}%`; b.lastChild.textContent = `載入${what} ${(n / 1e6).toFixed(1)} / ${(tot / 1e6).toFixed(1)} MB` }; up()
   try { await o.load(groups, k => { n += k; up() }) } finally { b.hidden = true }
 }
-function parseHash() { const h = decodeURIComponent(location.hash.slice(1)), [c, p] = h.split('.'), b = c.match(/^build(?:-([MKNR]\d\d))?$/), g = c.match(/^bp(?:-([A-Z]\d\d))?$/); const mt = c.match(/^mat(?:-([a-z][a-z0-9]?))?$/); if (mt) return { mat: MAT[mt[1]] && bom.all[mt[1]] ? mt[1] : '' }; if (g) return { bp: true, code: man[g[1]] && INFO[g[1]] ? g[1] : null, part: p }; if (b) return { build: true, code: man[b[1]] && STEPS[b[1]] ? b[1] : null, T: Math.max(0, (+p || 1) - 1) }; return models[c] ? { level: 'module', code: c, part: p } : /^[DEFR]/.test(c) && man[c] ? { level: 'detail', code: c, part: p } : {} }
+function parseHash() { const h = decodeURIComponent(location.hash.slice(1)), [c, p, play] = h.split('.'), b = c.match(/^build(?:-([MKNR]\d\d))?$/), g = c.match(/^bp(?:-([A-Z]\d\d))?$/); const mt = c.match(/^mat(?:-([a-z][a-z0-9]?))?$/); if (mt) return { mat: MAT[mt[1]] && bom.all[mt[1]] ? mt[1] : '' }; if (g) return { bp: true, code: man[g[1]] && INFO[g[1]] ? g[1] : null, part: p }; if (b) return { build: true, code: man[b[1]] && STEPS[b[1]] ? b[1] : null, T: Math.max(0, (+p || 1) - 1) }; return models[c] ? { level: 'module', code: c, part: p, play } : /^[DEFR]/.test(c) && man[c] ? { level: 'detail', code: c, part: p, play } : {} }
 
 // ------------------------------------------------------------ 視角
 const viewOf = (code, name) => man[code]?.views.find(v => v.name === name)
@@ -85,14 +91,19 @@ async function go(n, { dur = 1.6, keep = false } = {}) {
   const prev = { ...S }, chg = n.level !== S.level || n.code !== S.code
   if (n.level !== 'ship' && !man[n.code]) return
   Object.assign(S, { level: n.level, code: n.code ?? null, part: n.part || null }); if (chg) { S.cmp = false; if (S.ruler) toggleRuler(false); S.flow = null; flows.set(null); S.explode = 0; S.cut = n.level !== 'ship' }
-  history.replaceState(null, '', n.level === 'ship' ? location.pathname + location.search : `#${n.code}${S.part ? '.' + S.part : ''}`); ui(); layout()
-  if (n.level === 'detail') await need(detail(n.code), ['all'], '特寫')
-  else if (n.level === 'module') await need(models[n.code], ['ext', 'int'], '內部')
+  put(); ui(); layout()
+  if (n.level !== 'ship') { const o = n.level === 'detail' ? detail(n.code) : models[n.code]; const g = n.level === 'detail' ? ['all'] : ['ext', 'int'], rdy = () => !o.size(g) && o.objs.length && o.prepped === o.objs.length && o.texed === o.objs.length; o.wait = !rdy(); try { await need(o, n.level === 'detail' ? ['all'] : ['ext', 'int'], n.level === 'detail' ? '特寫' : '內部'); slosh.add(o); o.wait = !rdy(); if (o.wait) { const b = $('#busy'); b.hidden = false; b.firstChild.style.width = '100%'; b.lastChild.textContent = '正在準備畫面'; try { await prep(o, stage, mats) } finally { b.hidden = true } } } finally { o.wait = false } }
   if (S.level !== n.level || S.code !== (n.code ?? null)) return
   bar()
   if (chg) { arrange(prev); fly(defaultView(), prev.level === 'detail' || n.level === 'detail' ? .01 : dur); if (n.level === 'detail') { const p = defaultView(); stage.cam.position.copy(p.t).addScaledVector(p.d, p.r * 1.5); fly(p, 1.4) } }
   if (S.part && !keep) reveal(S.part)
   if (S.level === 'ship') idle()
+}
+const put = () => history.replaceState(null, '', S.level === 'ship' ? location.pathname + location.search : `#${S.code}${S.part ? '.' + S.part : ''}`)
+/** 把零件拿起來玩：k = 代號.零件.take 或 flow */
+async function playGo(k) {
+  if (!k) return bench.close(); const [c, p, m] = k.split('.'), lv = /^[DEFR]/.test(c) ? 'detail' : 'module'; if (bench.on && S.code !== c) bench.close(true)
+  if (S.level !== lv || S.code !== c) await go({ level: lv, code: c, part: p }, { keep: true }); if (S.code !== c) return; S.part = p; setHover(null); S.mouse = null; bench.open(models[c], p, m); layout(); history.replaceState(null, '', `#${c}.${p}.${m}`)
 }
 /** 特寫模型：第一次用到才建立 */
 function detail(code) { const o = models[code] ??= Object.assign(new Model(code, man[code], mats, BASE), { x0: 0, detail: true }); if (!o.root.parent) { o.root.visible = false; stage.scene.add(o.root); stage.pickScene.add(o.proxy) } return o }
@@ -163,6 +174,7 @@ const isBot = c => /^R/.test(c ?? ''), detOf = code => Object.values(INFO).find(
 const botGrid = (list, t, d) => list?.length ? `<h3>${t}${d ? ` <small>${d}</small>` : ''}</h3><div class="bots">${list.map(c => `<button data-det="${c}" class="${c === S.code ? 'on' : ''}"><img src="${BASE}thumbs/${c}.jpg" alt="" loading="lazy"><b>${esc(INFO[c].name)}</b><span>${esc(INFO[c].stats[0][1])}</span></button>`).join('')}</div>` : ''
 const detCard = d => d ? `<button class="det" data-det="${d.id}"><img src="${BASE}thumbs/${d.id}.jpg" alt="" loading="lazy" onerror="this.remove()"><div><b>放大看：${esc(d.name)}</b><span>${esc(d.scale ?? '')}${d.human === false ? '' : '，有真人比例'}</span></div></button>` : ''
 function ui() {
+  if (bench?.on) { const P = $('#panel'), h = bench.panel(), b = bench.key + bench.mode; if (P.dataset.k !== h) { const y = P.dataset.b === b ? P.scrollTop : 0; P.innerHTML = h; P.scrollTop = y; P.dataset.k = h; P.dataset.b = b } return }
   $('#exr').value = S.explode; bar(); const P = $('#panel'), I = INFO[S.code]; let h = ''
   const live = IDS.filter(i => models[i] && INFO[i])
   if (S.bp) h = bpPanel()
@@ -177,14 +189,14 @@ function ui() {
       ${stats(CFG.stats)}
       <p style="font-size:14px;color:var(--mut)">${CFG.note}</p>
       <h3>艙段 <small>由船頭到船尾</small></h3><ol class="pl">${live.map(i => `<li><button data-mod="${i}"><i>${IDS.indexOf(i) + 1}</i><b>${esc(INFO[i].name)}</b><span>${esc(INFO[i].tagline)}</span></button></li>`).join('')}</ol>
-      ${botGrid(BOTS, `${BOTS.length} 種施工機器`, '點進去看用什麼做、怎麼做')}
+      ${playList(bench?.codes ?? [], c => INFO[c].name)}${botGrid(BOTS, `${BOTS.length} 種施工機器`, '點進去看用什麼做、怎麼做')}
       <h3>另外兩艘船</h3>${OTHERS.map(o => `<button class="det" data-ship="${o.key}"><img src="${BASE}thumbs/${o.key}.jpg" alt="" loading="lazy" onerror="this.remove()"><div><b>${o.name}　${o.size}</b><span>${o.card}</span></div></button>`).join('')}`
   } else if (S.part && partInfo(S.code, S.part)) {
     const p = partInfo(S.code, S.part), k = partNo(S.code, S.part), n = I.parts.length, a = I.parts[(k - 2 + n) % n], b = I.parts[k % n]
-    h = `<button class="back" data-part="">‹ ${esc(I.name)}</button><h2>${esc(p.name)}</h2><div class="role">${esc(p.role)}</div><p>${esc(p.desc)}</p>${stats(p.specs)}<div class="nav"><button data-part="${esc(a.id)}">上一個<br><b>${esc(a.name)}</b></button><button data-part="${esc(b.id)}">下一個<br><b>${esc(b.name)}</b></button></div>${S.level === 'module' ? detCard(detOf(S.code)) + botGrid(botsOf(S.code, S.part), '點進去看機器') : ''}`
+    h = `<button class="back" data-part="">‹ ${esc(I.name)}</button><h2>${esc(p.name)}</h2><div class="role">${esc(p.role)}</div><p>${esc(p.desc)}</p>${playCard(S.code, S.part)}${stats(p.specs)}<div class="nav"><button data-part="${esc(a.id)}">上一個<br><b>${esc(a.name)}</b></button><button data-part="${esc(b.id)}">下一個<br><b>${esc(b.name)}</b></button></div>${S.level === 'module' ? detCard(detOf(S.code)) + botGrid(botsOf(S.code, S.part), '點進去看機器') : ''}`
   } else {
     const L = live, i = L.indexOf(S.code), a = L[(i - 1 + L.length) % L.length], b = L[(i + 1) % L.length]
-    h = `${S.level === 'detail' ? isBot(S.code) && S.bT != null ? '<button class="back" data-bmod="">‹ 回到全船建造</button>' : `<button class="back" data-mod="${I.host}">‹ 回到${esc(INFO[I.host]?.name)}</button>` : ''}<h2>${esc(I.name)}</h2><p class="tag">${esc(I.tagline)}</p><p>${esc(I.summary)}</p>${stats(I.stats)}${S.level === 'module' ? detCard(detOf(S.code)) + howCard(S.code, '看這一段怎麼組裝', `${STEPS[S.code].length} 個步驟，從第一根骨架到完工`) : isBot(S.code) ? howCard(S.code, `看${I.name}怎麼做出來`, `${STEPS[S.code].length} 個步驟，一件一件裝上去`) : ''}${S.level === 'module' ? botGrid(botsOf(S.code), '住在這裡的施工機器') : ''}${bom.sum(S.code)}<h3>零件 <small>${isBot(S.code) ? `${I.parts.length} 項，點開看用什麼做` : `${I.parts.length} 項，由外到內`}</small></h3>${plist(S.code)}${isBot(S.code) ? botGrid(BOTS, '其他施工機器') : ''}${S.level === 'module' ? `<div class="nav"><button data-mod="${a}">上一段<br><b>${esc(INFO[a].name)}</b></button><button data-mod="${b}">下一段<br><b>${esc(INFO[b].name)}</b></button></div>` : ''}`
+    h = `${S.level === 'detail' ? isBot(S.code) && S.bT != null ? '<button class="back" data-bmod="">‹ 回到全船建造</button>' : `<button class="back" data-mod="${I.host}">‹ 回到${esc(INFO[I.host]?.name)}</button>` : ''}<h2>${esc(I.name)}</h2><p class="tag">${esc(I.tagline)}</p><p>${esc(I.summary)}</p>${stats(I.stats)}${S.level === 'module' ? detCard(detOf(S.code)) + howCard(S.code, '看這一段怎麼組裝', `${STEPS[S.code].length} 個步驟，從第一根骨架到完工`) : isBot(S.code) ? howCard(S.code, `看${I.name}怎麼做出來`, `${STEPS[S.code].length} 個步驟，一件一件裝上去`) : ''}${S.level === 'module' ? botGrid(botsOf(S.code), '住在這裡的施工機器') : ''}${playList([S.code], () => '點開來玩')}${bom.sum(S.code)}<h3>零件 <small>${isBot(S.code) ? `${I.parts.length} 項，點開看用什麼做` : `${I.parts.length} 項，由外到內`}</small></h3>${plist(S.code)}${isBot(S.code) ? botGrid(BOTS, '其他施工機器') : ''}${S.level === 'module' ? `<div class="nav"><button data-mod="${a}">上一段<br><b>${esc(INFO[a].name)}</b></button><button data-mod="${b}">下一段<br><b>${esc(INFO[b].name)}</b></button></div>` : ''}`
   }
   const key = [S.level, S.code, S.part, S.flow, S.cmp, S.ruler && 'r' + ruler.i, build.on && 'b' + build.idx, S.bp && 'p' + bp.code + bp.part, S.mat != null && 'm' + S.mat].join(); if (P.dataset.k !== key) { const y = S.ruler && /r\d+,/.test(P.dataset.k) ? P.scrollTop : 0; P.innerHTML = h; P.scrollTop = y; P.dataset.k = key; if (S.ruler) { const e = P.querySelector('.pl .on'); if (e) { const a = e.getBoundingClientRect(), q = P.getBoundingClientRect(); if (a.bottom > q.bottom - 8) P.scrollTop += a.bottom - q.bottom + 60; else if (y && a.top < q.top + 8) P.scrollTop -= q.top - a.top + 60 } } }
   if (S.bp) return bpCrumb()
@@ -221,17 +233,17 @@ function drawLabels() {
     let ok = on && l.get(v3); if (ok && phone && l.id !== S.part && l.id !== '_det' && l.cls !== 'near') ok = false; if (ok) { v3.project(stage.cam); l.x = (v3.x * .5 + .5) * stage.w; l.py = (-v3.y * .5 + .5) * stage.h; ok = v3.z < 1 && l.x > 8 && l.x < W - 8 && l.py > 40 && l.py < stage.h - stage.shift.w }
     l.el.style.visibility = l.ln.style.visibility = l.pt.style.visibility = ok ? '' : 'hidden'; if (ok) vis.push(l)
   }
-  if (build.on && !build.code) { for (const l of vis) { l.tx = clampN(l.x - l.w / 2, 10, W - l.w - 10); l.ty = l.py - 74 < T + 34 ? l.py + 46 : l.py - 74 } vis.sort((a, b) => a.x - b.x); for (let i = 1; i < vis.length; i++) for (let j = 0; j < i; j++) if (vis[i].tx < vis[j].tx + vis[j].w + 8 && Math.abs(vis[i].ty - vis[j].ty) < 28) vis[i].ty = vis[j].ty - 30; for (const l of vis) put(l, l.x, l.py, clampN(l.x, l.tx + 8, l.tx + l.w - 8), l.ty > l.py ? l.ty + 2 : l.ty + 26, true); return }
+  if (build.on && !build.code) { for (const l of vis) { l.tx = clampN(l.x - l.w / 2, 10, W - l.w - 10); l.ty = l.py - 74 < T + 34 ? l.py + 46 : l.py - 74 } vis.sort((a, b) => a.x - b.x); for (let i = 1; i < vis.length; i++) for (let j = 0; j < i; j++) if (vis[i].tx < vis[j].tx + vis[j].w + 8 && Math.abs(vis[i].ty - vis[j].ty) < 28) vis[i].ty = vis[j].ty - 30; for (const l of vis) putLb(l, l.x, l.py, clampN(l.x, l.tx + 8, l.tx + l.w - 8), l.ty > l.py ? l.ty + 2 : l.ty + 26, true); return }
   if (S.level === 'ship' || phone) {      // 全船：上方兩排
     vis.sort((a, b) => a.x - b.x); const rows = []; const top = Math.max(T + 20, Math.min(...vis.filter(l => l.cls !== 'near').map(l => l.py), 900) - 150)
-    for (const l of vis) { if (l.cls === 'near') { l.tx = Math.max(10, Math.min(W - l.w - 14, l.x - 12)); l.ty = l.py - 62; for (let k = 0; k < 8; k++) { const o = vis.find(q => q !== l && q.cls === 'near' && q.pl === fr && Math.abs(q.ty - l.ty) < 27 && l.tx < q.tx + q.w + 8 && q.tx < l.tx + l.w + 8); if (!o) break; l.ty = o.ty - 28 } l.pl = fr; put(l, l.x, l.py, l.tx + 11, l.ty + 24, true); continue } let r = 0, x = Math.min(W - l.w - 10, Math.max(10, l.x - 12)); while (rows[r] !== undefined && x < rows[r] + 14) r++; rows[r] = x + l.w; l.tx = x; l.ty = top + r * 29; put(l, l.x, l.py, l.tx + 11, l.ty + 24, true) } return
+    for (const l of vis) { if (l.cls === 'near') { l.tx = Math.max(10, Math.min(W - l.w - 14, l.x - 12)); l.ty = l.py - 62; for (let k = 0; k < 8; k++) { const o = vis.find(q => q !== l && q.cls === 'near' && q.pl === fr && Math.abs(q.ty - l.ty) < 27 && l.tx < q.tx + q.w + 8 && q.tx < l.tx + l.w + 8); if (!o) break; l.ty = o.ty - 28 } l.pl = fr; putLb(l, l.x, l.py, l.tx + 11, l.ty + 24, true); continue } let r = 0, x = Math.min(W - l.w - 10, Math.max(10, l.x - 12)); while (rows[r] !== undefined && x < rows[r] + 14) r++; rows[r] = x + l.w; l.tx = x; l.ty = top + r * 29; putLb(l, l.x, l.py, l.tx + 11, l.ty + 24, true) } return
   }
   const cx = vis.reduce((s, l) => s + l.x, 0) / (vis.length || 1), side = [[], []]; vis.sort((a, b) => a.x - b.x).forEach((l, i) => side[i < vis.length / 2 ? 0 : 1].push(l))
   side.forEach((a, s) => { a.sort((p, q) => p.py - q.py); const h = 32, n = a.length; if (!n) return; let y = a.map(l => l.py); for (let k = 0; k < 24; k++) { for (let i = 1; i < n; i++) { const o = h - (y[i] - y[i - 1]); if (o > 0) { y[i] += o / 2; y[i - 1] -= o / 2 } } y[0] = Math.max(T, y[0]); y[n - 1] = Math.min(B, y[n - 1]) } for (let i = 1; i < n; i++) y[i] = Math.max(y[i], y[i - 1] + h * .82)
-    a.forEach((l, i) => { l.tx = s ? W - l.w - 18 : 18; l.ty = y[i] - 14; l.el.classList.toggle('r', !!s); put(l, l.x, l.py, s ? l.tx - 6 : l.tx + l.w + 6, y[i]) }) })
+    a.forEach((l, i) => { l.tx = s ? W - l.w - 18 : 18; l.ty = y[i] - 14; l.el.classList.toggle('r', !!s); putLb(l, l.x, l.py, s ? l.tx - 6 : l.tx + l.w + 6, y[i]) }) })
 }
 const clampN = (x, a, b) => Math.min(b, Math.max(a, x))
-function put(l, x, y, ex, ey, vert) { l.y = l.y == null ? l.ty : l.y + (l.ty - l.y) * .25; const dy = l.y - l.ty; l.el.style.transform = `translate(${l.tx.toFixed(1)}px,${l.y.toFixed(1)}px)`; const kx = vert ? ex : ex + (x > ex ? 1 : -1) * Math.min(26, Math.abs(x - ex) * .5); l.ln.setAttribute('points', vert ? `${ex},${ey + dy} ${ex},${y - Math.sign(y - ey) * Math.min(30, Math.abs(y - ey) * .4)} ${x},${y}` : `${ex},${ey + dy} ${kx},${ey + dy} ${x},${y}`); l.pt.setAttribute('cx', x); l.pt.setAttribute('cy', y) }
+function putLb(l, x, y, ex, ey, vert) { l.y = l.y == null ? l.ty : l.y + (l.ty - l.y) * .25; const dy = l.y - l.ty; l.el.style.transform = `translate(${l.tx.toFixed(1)}px,${l.y.toFixed(1)}px)`; const kx = vert ? ex : ex + (x > ex ? 1 : -1) * Math.min(26, Math.abs(x - ex) * .5); l.ln.setAttribute('points', vert ? `${ex},${ey + dy} ${ex},${y - Math.sign(y - ey) * Math.min(30, Math.abs(y - ey) * .4)} ${x},${y}` : `${ex},${ey + dy} ${kx},${ey + dy} ${x},${y}`); l.pt.setAttribute('cx', x); l.pt.setAttribute('cy', y) }
 
 // ------------------------------------------------------------ 互動
 function hitInfo(P) {      // 點到的零件 → 可前往的目標
@@ -242,7 +254,7 @@ function hitInfo(P) {      // 點到的零件 → 可前往的目標
 }
 function pickAt(x, y) { for (const o of Object.values(models)) o.syncProxy(); return Model.byId.get(stage.pick(x, y)) }
 function act(t) {
-  const d = t.dataset; if ('mat' in d) return void openMat(d.mat); if ('bat' in d) return void startBuild(null, +d.bat); if ('bp' in d) return void (S.bp ? closeBp() : openBp(d.bp || null)); if (S.bp && 'sheet' in d) return void openBp(d.sheet || null); if (S.bp && 'bpart' in d) { bp.select(d.bpart); if (d.bpart) bp.zoomPart(d.bpart); else bp.fit(); return void bpUi() }
+  const d = t.dataset; if ('play' in d) return void playGo(d.play); if (bench?.on) { bench.close(true); layout(); lights() } if ('mat' in d) return void openMat(d.mat); if ('bat' in d) return void startBuild(null, +d.bat); if ('bp' in d) return void (S.bp ? closeBp() : openBp(d.bp || null)); if (S.bp && 'sheet' in d) return void openBp(d.sheet || null); if (S.bp && 'bpart' in d) { bp.select(d.bpart); if (d.bpart) bp.zoomPart(d.bpart); else bp.fit(); return void bpUi() }
   if ('ruler' in d) return void toggleRuler(!S.ruler); if (d.rk) return void ruler.to(+d.rk); if (d.ship === 'energy') return void (location.href = `./energy.html${d.at ? '#' + d.at : ''}`); if (d.ship) return d.ship !== CFG.key && void (location.href = location.pathname + (d.ship === 'changdu' ? '' : `?ship=${d.ship}`) + (S.bp ? '#bp' : ''))
   if ('build' in d) return void startBuild(d.build || null); if ('bexit' in d) return void endBuild(); if (d.bstep) return seekBuild(+d.bstep, true); if ('bmod' in d) return void startBuild(d.bmod || null, d.bmod ? 0 : S.bT ?? 0)
   if (build.on && t.closest?.('#crumb')) { S.bT = null; if (d.mod === build.code || 'part' in d) return void endBuild(); if (d.mod) return void go({ level: 'module', code: d.mod }) }
@@ -256,7 +268,7 @@ const offsets = () => Object.fromEntries(IDS.filter(i => models[i] && i !== AX).
 const spread = (i, e) => { const k = IDS.indexOf(i); return ((IDS.length - 2) / 2 - k) * 30 * Math.min(1, e * 1.6) }
 function bind() {
   for (const e of ['hashchange', 'popstate']) addEventListener(e, () => location.reload()); addEventListener('resize', () => { stage.resize(); layout() }); new ResizeObserver(layout).observe($('#tools'))
-  document.addEventListener('click', e => { const t = e.target.closest('[data-mod],[data-part],[data-det],[data-flow],[data-home],[data-cmp],[data-build],[data-bexit],[data-bstep],[data-bmod],[data-ship],[data-ruler],[data-rk],[data-bp],[data-sheet],[data-bpart],[data-mat],[data-bat]'); if (t && !t.closest('#labels')) act(t) }); bindBuild(); $('#matb').onclick = () => openMat(S.mat == null ? '' : '-'); $('#bpb').onclick = () => openBp(S.level === 'ship' ? null : S.code, S.part); $('#bpp').onclick = () => sheetStep(-1); $('#bpn').onclick = () => sheetStep(1); $('#bps').onchange = e => { openBp(e.target.value || null); e.target.blur() }; $('#bpo').onclick = () => bp.zoom(1 / 1.5); $('#bpi').onclick = () => bp.zoom(1.5); $('#bpf').onclick = () => bp.fit(); $('#home').onclick = () => { if (S.bp) openBp(); else if (build.on) endBuild(true); else if (S.mat != null) openMat('-'); else if (S.cmp) compare(); else { go({ level: 'ship' }); if (S.explode) setExplode(0); else fly(defaultView(), 1.4) } }; $('#cmp').onclick = compare
+  document.addEventListener('click', e => { const t = e.target.closest('[data-mod],[data-part],[data-det],[data-flow],[data-home],[data-cmp],[data-build],[data-bexit],[data-bstep],[data-bmod],[data-ship],[data-ruler],[data-rk],[data-bp],[data-sheet],[data-bpart],[data-mat],[data-bat],[data-play]'); if (t && !t.closest('#labels')) act(t) }); bindBuild(); $('#matb').onclick = () => openMat(S.mat == null ? '' : '-'); $('#bpb').onclick = () => openBp(S.level === 'ship' ? null : S.code, S.part); $('#bpp').onclick = () => sheetStep(-1); $('#bpn').onclick = () => sheetStep(1); $('#bps').onchange = e => { openBp(e.target.value || null); e.target.blur() }; $('#bpo').onclick = () => bp.zoom(1 / 1.5); $('#bpi').onclick = () => bp.zoom(1.5); $('#bpf').onclick = () => bp.fit(); $('#home').onclick = () => { if (bench.on) bench.close(true); if (S.bp) openBp(); else if (build.on) endBuild(true); else if (S.mat != null) openMat('-'); else if (S.cmp) compare(); else { go({ level: 'ship' }); if (S.explode) setExplode(0); else fly(defaultView(), 1.4) } }; $('#cmp').onclick = compare
   $('#labels').addEventListener('click', e => { const l = labs[e.target.closest('.lb')?.dataset.l]; if (!l) return; if (build.on) { if (!build.code) { const r = tagGo(l.id); if (isBot(r)) openDet(r); else if (r) openPart(r) } return } if (l.id.startsWith('mat:')) return void openMat(l.id.slice(4)); if (S.cmp && !models[l.id]) return; if (l.id === '_det') go({ level: 'detail', code: detOf(S.code).id }); else if (S.level === 'ship') go({ level: 'module', code: l.id }); else act({ dataset: { part: l.id } }) })
   $('#labels').addEventListener('pointerover', e => { const l = labs[e.target.closest('.lb')?.dataset.l]; if (l) setHover(l.id, null) }); $('#labels').addEventListener('pointerout', () => setHover(null))
   $('#strip').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(e.target.closest('[data-mod]')) } }); $('#strip').addEventListener('pointerover', e => { const g = e.target.closest('[data-mod]'); if (g && S.level === 'ship') setHover(g.dataset.mod) }); $('#strip').addEventListener('pointerout', () => setHover(null))
@@ -268,8 +280,8 @@ function bind() {
   addEventListener('keydown', e => { if (S.bp) { if (e.target.matches('select')) return; if (e.key === 'Escape') { if (bp.part) act({ dataset: { bpart: '' } }); else closeBp() } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); sheetStep(e.key === 'ArrowRight' ? 1 : -1) } else if (e.key === '+' || e.key === '=') bp.zoom(1.4); else if (e.key === '-') bp.zoom(1 / 1.4); else if (e.key === '0') bp.fit(); return } if (S.ruler) { if (e.key === 'Escape') toggleRuler(false); else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); ruler.to(ruler.i + (e.key === 'ArrowRight' ? 1 : -1)) } return } if (build.on) { if (e.key === 'Escape') endBuild(); else if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); playBuild() } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); seekBuild(build.idx + (e.key === 'ArrowRight' ? 1 : -1)) } return } if (e.target.matches('input') && e.key.startsWith('Arrow')) return; if (S.mat != null) { if (e.key === 'Escape') openMat(S.mat ? '' : '-'); else if (S.mat && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const L = MAT[S.mat].fuel ? bom.fuel : bom.list; openMat(L[(L.indexOf(S.mat) + (e.key === 'ArrowRight' ? 1 : -1) + L.length) % L.length]) } return } if (e.key === 'Escape') { if (S.part) act({ dataset: { part: '' } }); else if (S.level === 'detail') { if (S.bT != null) startBuild(null, S.bT); else go({ level: 'module', code: INFO[S.code].host }) } else if (S.level === 'module') go({ level: 'ship' }); else if (S.flow) act({ dataset: { flow: '' } }) } else if (S.level === 'module' && !S.part && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const L = IDS.filter(i => models[i] && INFO[i]), i = L.indexOf(S.code); go({ level: 'module', code: L[(i + (e.key === 'ArrowRight' ? 1 : -1) + L.length) % L.length] }) } })
   const c = $('#gl'); let dn = null, mv = null, moved = false
   c.addEventListener('pointerdown', e => { dn = [e.clientX, e.clientY]; moved = false }); c.addEventListener('pointermove', e => { mv = [e.clientX, e.clientY]; if (dn && Math.hypot(mv[0] - dn[0], mv[1] - dn[1]) > 5) moved = true; S.mouse = dn ? null : mv }); c.addEventListener('pointerleave', () => { S.mouse = null; setHover(null) })
-  addEventListener('pointerup', e => { const d = dn; dn = null; if (!d || moved || e.target !== c || !ready) return; const mk = S.mat != null && bom.pick(e.clientX, e.clientY, stage.cam); if (mk) return void openMat(mk); const h = hitInfo(pickAt(e.clientX, e.clientY)); if (h && !h.go) return; if (build.on) { if (h && !build.code) openPart(h.go.code); return } if (h) { if (S.level === 'ship') go(h.go); else { S.part = h.go.part === S.part ? null : h.go.part; go({ ...h.go, part: S.part }, { keep: true }) } } else if (S.part) act({ dataset: { part: '' } }) })
-  c.addEventListener('dblclick', () => { if (S.part) reveal(S.part) }); stage.ctl.addEventListener('start', () => { tween = null; build.drag = true }); stage.ctl.addEventListener('end', () => build.drag = false)
+  addEventListener('pointerup', e => { const d = dn; dn = null; if (!d || moved || e.target !== c || !ready || bench.on) return; const mk = S.mat != null && bom.pick(e.clientX, e.clientY, stage.cam); if (mk) return void openMat(mk); const h = hitInfo(pickAt(e.clientX, e.clientY)); if (h && !h.go) return; if (build.on) { if (h && !build.code) openPart(h.go.code); return } if (h) { if (S.level === 'ship') go(h.go); else { S.part = h.go.part === S.part ? null : h.go.part; go({ ...h.go, part: S.part }, { keep: true }) } } else if (S.part) act({ dataset: { part: '' } }) })
+  c.addEventListener('dblclick', () => { if (S.part && !bench.on) reveal(S.part) }); for (const e of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchstart']) addEventListener(e, () => { awake = performance.now() }, { passive: true, capture: true }); stage.ctl.addEventListener('start', () => { tween = null; build.drag = true }); stage.ctl.addEventListener('end', () => build.drag = false)
 }
 function setHover(key, info) {
   hover = key; const t = $('#tip'); if (info && S.mouse) { t.innerHTML = `<b>${esc(info.name)}</b>${esc(info.sub)}`; t.hidden = false; const x = Math.min(S.mouse[0] + 16, innerWidth - 290), y = Math.min(S.mouse[1] + 18, innerHeight - 90); t.style.transform = `translate(${x}px,${y}px)` } else t.hidden = true; $('#gl').classList.toggle('hot', !!info)
@@ -277,19 +289,21 @@ function setHover(key, info) {
 const proxiesOf = key => { if (!key) return []; const out = []; for (const o of Object.values(models)) { if (!o.root.visible) continue; if (o.code === XC) continue; if (S.level === 'ship') { for (const q of o.objs) if ((key === AX) ? q.part === 'spine' : o.code === key) out.push(...q.proxies.filter(p => p.visible)) } else if (o.code === S.code) for (const q of o.parts.get(key)?.objs ?? []) out.push(...q.proxies.filter(p => p.visible)) } return out }
 
 // ------------------------------------------------------------ 每格
-let last = 0, slow = 0, fr = 0
+let last = 0, fr = 0, awake = 0, skip = false
 function loop(ms) {
-  requestAnimationFrame(loop); const dt = Math.min(.1, (ms - last) / 1000 || .016), raw = ms - last; last = ms; if (S.ruler) { ruler.draw(dt); return } if (S.bp) { bp.frame(dt, raw); return } step(dt); stage.render(dt); drawLabels(); document.body.classList.toggle('moving', S.level === 'module' && slide.f < .93); fr++
-  if (fr > 90 && !document.hidden && raw < 400) { slow = slow * .97 + raw * .03; if (slow > 34 && stage.q.dpr > 1) { stage.setQuality(1, true); slow = 16; fr = 0 } else if (slow > 42 && stage.q.ao) { stage.setQuality(1, false); slow = 16; fr = 0 } }
+  requestAnimationFrame(loop); const dt = Math.min(.1, (ms - last) / 1000 || .016), raw = ms - last; last = ms; if (S.ruler) { ruler.draw(dt); return } if (S.bp) { bp.frame(dt, raw); return } if (bench.on) { bench.frame(dt); stage.render(dt); stage.adapt(raw); return }
+  const calm = ms - awake > 5000 && !tween && !build.on && !S.flow && cur.explode === S.explode && slide.f === slide.to && !(S.spin && S.level === 'ship' && !S.cut && !reduce); skip = calm && !skip; if (skip) { last = ms - raw; return }      // 沒人動的時候每兩格畫一格
+  step(dt); slosh.tick(dt, S.explode - cur.explode); stage.render(dt); drawLabels(); document.body.classList.toggle('moving', S.level === 'module' && slide.f < .93); fr++
+  if (fr > 60 && !calm) stage.adapt(raw)
 }
 function step(dt) {
   const k = 1 - Math.exp(-dt * 5.5); if (tween) { tween.k = Math.min(1, tween.k + dt / tween.dur); tween.f(tween.k); if (tween.k >= 1) tween = null } stage.ctl.update(dt); mats.time.value += dt; flows.t.value += dt
-  if (build.on) { if (build.tick(dt)) onStage(); if (build.play && !tween && !build.drag && !reduce) { const o = stage.cam.position.clone().sub(stage.ctl.target).applyAxisAngle(UP, dt * .012); stage.cam.position.copy(stage.ctl.target).add(o) } if (fr % 6 === 0) buildBar(); if (fr % 2 === 0) trickle() }
+  if (build.on) { if (build.tick(dt)) onStage(); if (build.play && !tween && !build.drag && !reduce) { const o = stage.cam.position.clone().sub(stage.ctl.target).applyAxisAngle(UP, dt * .012); stage.cam.position.copy(stage.ctl.target).add(o) } if (fr % 6 === 0) buildBar(); }
   cur.explode += (S.explode - cur.explode) * k; if (Math.abs(S.explode - cur.explode) < 5e-4) cur.explode = S.explode
   const spin = build.on ? !build.code && !!build.stageNow.spin && build.play && (build.idx > CFG.spinFrom || build.T - build.idx > .12) : S.spin && !S.cut && S.explode < .01 && !reduce; const hold = build.on && !build.code && build.stageNow.spin; for (const [key, rate] of [['spinA', 2 * Math.PI / 108], ['spinB', 2 * Math.PI / 73]]) if (spin) cur[key] += dt * rate * (build.on ? 3 : 1); else if (!hold) cur[key] += (Math.round(cur[key] / (2 * Math.PI)) * 2 * Math.PI - cur[key]) * k      // 居住筒 108 秒一圈，醫院環 73 秒
   slide.f += (slide.to - slide.f) * (1 - Math.exp(-dt * 3.2)); if (Math.abs(slide.to - slide.f) < .002) slide.f = slide.to; let ch = false; const det = S.level === 'detail'
   for (const i of IDS) {
-    const o = models[i]; if (!o) continue; const n = IDS.indexOf(i), me = S.level === 'module' && i === S.code
+    const o = models[i]; if (!o) continue; const n = IDS.indexOf(i), me = S.level === 'module' && i === S.code && !o.wait
     if (i === AX) o.root.visible = me && slide.f > .3; else { const away = slide.i === IDS.length - 1 ? (n < IDS.length / 2 - .5 ? 1 : -1) : Math.sign(slide.i - n); const sp = S.level === 'ship' ? spread(i, cur.explode) : 0, x = o.x0 + sp + (n === slide.i ? 0 : away * 900 * slide.f ** 2); if (x !== o.root.position.x) { o.moveTo(x); ch = true } o.root.visible = !det && (n === slide.i || slide.f < .985) }
     if (!o.root.visible || build.on) continue; const e = S.level === 'ship' ? (o.loaded.int && o.ready ? inner(cur.explode) : 0) : me ? cur.explode : 0; if (o.pose(e, S.level === 'ship' ? S.cut : me && S.cut && slide.f > .7, CFG.spinB.includes(i) ? cur.spinB : cur.spinA, me || (S.level === 'ship' && (S.cut || e > 0)))) ch = true
   }
@@ -330,8 +344,6 @@ async function ensure() {      // 這一步需要的內部模型先載好，時�
   if (L.length) { build.wait = true; try { for (const c of L) { await need(models[c], ['ext', 'int'], INFO[c].name); await full(c) } } finally { if (build.on && build.idx === i) build.wait = false } } else build.wait = false
   if (build.on && !build.code && innerWidth > 820) for (const k of [1, 2, 3]) for (const c of build.needs(i + k)) if (!models[c].ok) { await full(c); if (!build.on || build.idx !== i) return }
 }
-/** 貼圖一次只送一張進顯示卡，避免集中卡頓 */
-function trickle() { for (const k in mats.tex) { const t = mats.tex[k]; if (!t._up && t.image?.complete && t.image.width) { t._up = true; stage.r.initTexture(t); return } } }
 function onStage() {
   build.busy = false; ensure(); const st = build.stageNow; history.replaceState(null, '', `#build${build.code ? '-' + build.code : ''}${build.idx ? '.' + (build.idx + 1) : ''}`); ui(); layout(); lights()
   if (build.code) { stage.frameLight(new THREE.Vector3(models[build.code].x0, 0, 0), POS[build.code] ? Math.max(POS[build.code].len, POS[build.code].r * 2) * .95 : radius(models[build.code]) * 1.35); if (!build.idx || !onStage.m) { const v = defaultView(); fly(isBot(build.code) ? { ...v, r: v.r * 1.22 } : v, 1.4) } onStage.m = true }
@@ -360,4 +372,4 @@ function bindBuild() {
   let was = false; const r = $('#btr'); r.addEventListener('pointerdown', () => { was = build.play; build.play = false }); r.addEventListener('input', () => { const a = build.idx; build.T = clampN(+r.value, 0, build.stages.length - 1e-4); build.jump = true; if (build.idx !== a) onStage(); buildBar() }); r.addEventListener('change', () => { if (was) build.play = true; was = false; r.blur(); buildBar() })
 }
 boot().catch(e => { console.error(e); $('#lt').textContent = `載入失敗：${e.message}` })
-window.__ship = { get bom() { return bom }, openMat, get bp() { return bp }, openBp, closeBp, get build() { return build }, startBuild, seekBuild, S, go, get stage() { return stage }, models, setExplode, cur, place, step, ui, act, run(t = 2) { for (let i = 0; i < t * 30; i++) step(1 / 30); stage.shadowDirty = 2; stage.render(.03); stage.render(.03); for (let i = 0; i < 30; i++) drawLabels() } }
+window.__ship = { get bench() { return bench }, get slosh() { return slosh }, playGo, get bom() { return bom }, openMat, get bp() { return bp }, openBp, closeBp, get build() { return build }, startBuild, seekBuild, S, go, get stage() { return stage }, models, setExplode, cur, place, step, ui, act, run(t = 2) { for (let i = 0; i < t * 30; i++) step(1 / 30); stage.shadowDirty = 2; stage.render(.03); stage.render(.03); for (let i = 0; i < 30; i++) drawLabels() } }

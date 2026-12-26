@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 
+/** 等下一格；分頁在背景時 rAF 會停，所以加個備援 */
+export const tickNext = () => new Promise(r => { let d = false; const f = () => { if (!d) { d = true; r() } }; requestAnimationFrame(f); setTimeout(f, 120) })
 const TAG = { facade: /^facade/, tint: /^(leaf|facade|crop|roof|paint|glass_dark)/ }
 const NOISE = `
 float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
@@ -8,16 +10,29 @@ float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
 
 /** 與 Blender 共用 materials.json 的材質庫；貼圖只載一次 */
 export class Materials {
-  constructor(defs, base, aniso) { this.defs = defs; this.base = base; this.aniso = aniso; this.cache = {}; this.tex = {}; this.loader = new THREE.TextureLoader(); this.time = { value: 0 } }
+  constructor(defs, base, aniso) { this.defs = defs; this.base = base; this.aniso = aniso; this.cache = {}; this.tex = {}; this.half = innerWidth <= 820; this.time = { value: 0 } }
   add(defs) { Object.assign(this.defs, defs) }
   texture(name, kind) {
     const k = `${name}_${kind}`
     return this.tex[k] ??= (() => {
-      const t = this.loader.load(`${this.base}tex/${k}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = this.aniso
+      const t = new THREE.Texture(); t.up = this.fetch(t, `${this.base}tex/${k}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = this.aniso
       if (kind === 'c' || kind === 'e') t.colorSpace = THREE.SRGBColorSpace
       return t
     })()
   }
+  /** 圖片在背景解碼，再一張一張送進顯示卡，畫面才不會停住；手機用一半大小 */
+  async fetch(t, url) {
+    try {
+      const b = await (await fetch(url)).blob(), o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; let i = await createImageBitmap(b, o); if (this.half && i.width > 1024) { const w = i.width, h = i.height; i.close(); i = await createImageBitmap(b, { ...o, resizeWidth: w >> 1, resizeHeight: h >> 1, resizeQuality: 'high' }) }
+      t.image = i; await new Promise(r => { (this.queue ??= []).push([t, r]); this.pump() })
+    } catch (e) { console.warn('貼圖載入失敗', url, e) }
+  }
+  async pump() {
+    if (this.pumping || !this.r) return; this.pumping = true
+    while (this.queue?.length) { if (!this.rush && this.hold?.()) { await tickNext(); continue } const a = performance.now(); let px = 0; do { const [t, ok] = this.queue.shift(); px += t.image.width * t.image.height; t.needsUpdate = true; this.r.initTexture(t); t.image.close?.(); ok() } while (this.queue.length && performance.now() - a < 3 && px < 3e6); await tickNext() } this.pumping = false
+  }
+  /** 這些材質用到的貼圖都進顯示卡了 */
+  settle(list, bg) { const P = []; for (const m of list) for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) if (m[k]?.up) P.push(m[k].up); this.rush = (this.rush ?? 0) + (bg ? 0 : 1); return Promise.all(P).finally(() => { if (!bg) this.rush-- }) }
   get(name) {
     if (this.cache[name]) return this.cache[name]
     const d = this.defs[name]; if (!d) { console.warn('缺材質', name); return this.cache[name] = new THREE.MeshStandardMaterial({ color: '#888' }) }

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 
+MeshoptDecoder.useWorkers?.(Math.min(4, Math.max(1, (navigator.hardwareConcurrency ?? 4) - 2)))
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 export const b2t = (p, v = new THREE.Vector3()) => v.set(p[0], p[2], -p[1])      // Blender → three
 const ss = x => (x = Math.min(1, Math.max(0, x)), x * x * (3 - 2 * x))
@@ -24,15 +25,18 @@ export class Model {
   size(groups) { return groups.reduce((s, g) => s + (this.loaded[g] ? 0 : (this.meta.files[g]?.size ?? 0) + (this.meta.files[g]?.inst ?? 0)), 0) }
   load(groups, onBytes) { return Promise.all(groups.filter(g => this.meta.files[g]).map(g => this.loaded[g] ??= this.loadGroup(g, onBytes))) }
   async loadGroup(g, onBytes) {
+    this.loading = (this.loading ?? 0) + 1; try { return await this.fetchGroup(g, onBytes) } finally { this.loading-- }
+  }
+  async fetchGroup(g, onBytes) {
     const f = this.meta.files[g], u = `${this.base}models/${this.code}_${g}`
     const [buf, ib] = await Promise.all([fetchBuf(`${u}.glb?v=${f.v}`, onBytes), f.inst ? fetchBuf(`${u}.inst.bin?v=${f.v}`, onBytes) : null])
     const { scene } = await gltf.parseAsync(buf, ''); const inst = ib && new Float32Array(ib)
-    for (const n of [...scene.children]) this.addNode(n, inst)
+    let t = performance.now(); for (const n of [...scene.children]) { this.addNode(n, inst); if (performance.now() - t > 7) { await new Promise(r => setTimeout(r)); t = performance.now() } }
     this.explode = -1; this.cut = null; this.ready = true; this.anchors = null; return this
   }
   addNode(n, inst) {
     const e = n.userData; if (!e.part) return
-    const grp = new THREE.Group(), sp = new THREE.Group(); grp.add(sp); grp.matrixAutoUpdate = sp.matrixAutoUpdate = false; n.updateMatrix()
+    const grp = new THREE.Group(), sp = new THREE.Group(); grp.visible = false; grp.add(sp); grp.matrixAutoUpdate = sp.matrixAutoUpdate = false; n.updateMatrix()
     const o = { grp, sp, part: e.part, ex: e.ex ? b2t(e.ex) : null, t0: e.t0 ?? 0, t1: e.t1 ?? 1, cut: !!e.cut, spin: e.spin ?? 0, ext: !!e.ext, meshes: [], proxies: [], name: n.name }
     const src = n.isMesh ? [n] : n.children.filter(c => c.isMesh)
     for (const m of src) {
