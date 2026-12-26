@@ -1,0 +1,606 @@
+{
+"hull_white": {
+"color": "#dfe0dc",
+"rough": 1.0,
+"metal": 0.15,
+"tex": "hull",
+"tile": 8
+},
+"hull_grey": {
+"color": "#8f959b",
+"rough": 1.0,
+"metal": 0.45,
+"tex": "hull",
+"tile": 6
+},
+"hull_dark": {
+"color": "#3a3f46",
+"rough": 1.0,
+"metal": 0.55,
+"tex": "plate",
+"tile": 5
+},
+"hull_black": {
+"color": "#1b1d21",
+"rough": 1.1,
+"metal": 0.35,
+"tex": "plate",
+"tile": 5
+},
+"hull_warm": {
+"color": "#b9a88c",
+"rough": 1.0,
+"metal": 0.25,
+"tex": "hull",
+"tile": 6
+},
+"accent": {
+"color": "#d9541e",
+"rough": 1.0,
+"metal": 0.15,
+"tex": "hull",
+"tile": 6
+},
+"accent_blue": {
+"color": "#2f5f8f",
+"rough": 1.0,
+"metal": 0.2,
+"tex": "hull",
+"tile": 6
+},
+"caution": {
+"color": "#ffffff",
+"rough": 1.0,
+"metal": 0.1,
+"tex": "caution",
+"tile": 2
+},
+"tech": {
+"color": "#6f757c",
+"rough": 1.0,
+"metal": 0.6,
+"tex": "tech",
+"tile": 4
+},
+"tech_dark": {
+"color": "#30343a",
+"rough": 1.0,
+"metal": 0.6,
+"tex": "tech",
+"tile": 4
+},
+"shipwin": {
+"color": "#aeb2b6",
+"rough": 1.0,
+"metal": 0.4,
+"tex": "shipwin",
+"tile": 4,
+"emissive": "#ffffff",
+"estr": 2.2
+},
+"hex_tile": {
+"color": "#c9c6bd",
+"rough": 1.1,
+"metal": 0.1,
+"tex": "hex",
+"tile": 6
+},
+"hex_dark": {
+"color": "#33353a",
+"rough": 1.1,
+"metal": 0.2,
+"tex": "hex",
+"tile": 6
+},
+"frame": {
+"color": "#5c636b",
+"rough": 1.1,
+"metal": 0.75,
+"tex": "brushed",
+"tile": 3
+},
+"frame_dark": {
+"color": "#272b30",
+"rough": 1.2,
+"metal": 0.7,
+"tex": "brushed",
+"tile": 3
+},
+"frame_white": {
+"color": "#cfd2d2",
+"rough": 1.1,
+"metal": 0.3,
+"tex": "brushed",
+"tile": 3
+},
+"steel": {
+"color": "#b9bec3",
+"rough": 0.85,
+"metal": 0.95,
+"tex": "brushed",
+"tile": 3
+},
+"copper": {
+"color": "#c9753f",
+"rough": 0.8,
+"metal": 1.0,
+"tex": "brushed",
+"tile": 3
+},
+"brass": {
+"color": "#c8a253",
+"rough": 0.85,
+"metal": 1.0,
+"tex": "brushed",
+"tile": 3
+},
+"foil_gold": {
+"color": "#e0a93f",
+"rough": 1.0,
+"metal": 0.95,
+"tex": "foil",
+"tile": 5
+},
+"foil_silver": {
+"color": "#d3d7da",
+"rough": 1.0,
+"metal": 0.95,
+"tex": "foil",
+"tile": 5
+},
+"ceramic_black": {
+"color": "#17181a",
+"rough": 1.1,
+"metal": 0.05,
+"tex": "hex",
+"tile": 6
+},
+"carbon": {
+"color": "#22252a",
+"rough": 1.2,
+"metal": 0.3,
+"tex": "fabric",
+"tile": 2
+},
+"rubber": {
+"color": "#141517",
+"rough": 1.0,
+"metal": 0,
+"tex": "fabric",
+"tile": 2
+},
+"radiator": {
+"color": "#3a2a26",
+"rough": 1.0,
+"metal": 0.3,
+"tex": "radiator",
+"tile": 8,
+"emissive": "#ff5a1f",
+"estr": 1.5
+},
+"radiator_cold": {
+"color": "#c9ccd0",
+"rough": 1.0,
+"metal": 0.5,
+"tex": "radiator",
+"tile": 8
+},
+"glass": {
+"color": "#a9c4cf",
+"rough": 0.06,
+"metal": 0,
+"tex": null,
+"tile": 4,
+"opacity": 0.18
+},
+"glass_dark": {
+"color": "#0f1a22",
+"rough": 0.05,
+"metal": 0.2,
+"tex": null,
+"tile": 4,
+"opacity": 0.55
+},
+"glass_frost": {
+"color": "#dfeaf0",
+"rough": 0.5,
+"metal": 0,
+"tex": null,
+"tile": 4,
+"opacity": 0.35
+},
+"field": {
+"color": "#7fb6ff",
+"rough": 1.0,
+"metal": 0,
+"tex": null,
+"tile": 4,
+"opacity": 0.12,
+"emissive": "#4f8dff",
+"estr": 0.6
+},
+"light_warm": {
+"color": "#000000",
+"rough": 1,
+"metal": 0,
+"tex": null,
+"tile": 4,
+"emissive": "#ffd9a0",
+"estr": 6
+},
+"light_white": {
+"color": "#000000",
+"rough": 1,
+"metal": 0,
+"tex": null,
+"tile": 4,
+"emissive": "#f2f6ff",
+"estr": 6
+},
+"light_blue": {
+"color": "#000000",
+"rough": 1,
+"metal": 0,
+"tex": null,
+"tile": 4,
+"emissive": "#5fb2ff",
+"estr": 6
+},
+"light_red": {
+"color": "#000000",
+"rough": 1,
+"metal": 0,
+"tex": null,
+"tile": 4,
+"emissive": "#ff3a22",
+"estr": 6
+},
+"light_green": {
+"color": "#000000",
+"rough": 1,
+"metal": 0,
+"tex": null,
+"tile": 4,
+"emissive": "#6dff9a",
+"estr": 5
+},
+"light_grow": {
+"color": "#000000",
+"rough": 1,
+"metal": 0,
+"tex": null,
+"tile": 4,
+"emissive": "#ff8fd8",
+"estr": 3
+},
+"sun_tube": {
+"color": "#000000",
+"rough": 1,
+"metal": 0,
+"tex": null,
+"tile": 4,
+"emissive": "#fff0d2",
+"estr": 9
+},
+"plasma": {
+"color": "#000000",
+"rough": 1,
+"metal": 0,
+"tex": null,
+"tile": 4,
+"emissive": "#c07bff",
+"estr": 9
+},
+"plasma_core": {
+"color": "#000000",
+"rough": 1,
+"metal": 0,
+"tex": null,
+"tile": 4,
+"emissive": "#ffe3ff",
+"estr": 14
+},
+"molten": {
+"color": "#201008",
+"rough": 1,
+"metal": 0,
+"tex": "soil",
+"tile": 3,
+"emissive": "#ff6a1a",
+"estr": 5
+},
+"screen": {
+"color": "#ffffff",
+"rough": 0.3,
+"metal": 0,
+"tex": "screen",
+"tile": 1,
+"emissive": "#ffffff",
+"estr": 2.2
+},
+"data": {
+"color": "#8b949c",
+"rough": 1,
+"metal": 0.4,
+"tex": "data",
+"tile": 2,
+"emissive": "#ffffff",
+"estr": 2.5
+},
+"facade_a": {
+"color": "#ffffff",
+"rough": 1,
+"metal": 0,
+"tex": "facade_a",
+"tile": 1,
+"emissive": "#ffffff",
+"estr": 1.6
+},
+"facade_b": {
+"color": "#ffffff",
+"rough": 1,
+"metal": 0.2,
+"tex": "facade_b",
+"tile": 1,
+"emissive": "#ffffff",
+"estr": 1.6
+},
+"facade_c": {
+"color": "#ffffff",
+"rough": 1,
+"metal": 0,
+"tex": "facade_c",
+"tile": 1,
+"emissive": "#ffffff",
+"estr": 1.6
+},
+"roof": {
+"color": "#8b8a85",
+"rough": 1,
+"metal": 0,
+"tex": "concrete",
+"tile": 1
+},
+"concrete": {
+"color": "#b5b3ad",
+"rough": 1,
+"metal": 0,
+"tex": "concrete",
+"tile": 4
+},
+"concrete_dark": {
+"color": "#5d5f61",
+"rough": 1,
+"metal": 0,
+"tex": "concrete",
+"tile": 4
+},
+"road": {
+"color": "#4a4c50",
+"rough": 1,
+"metal": 0,
+"tex": "concrete",
+"tile": 2
+},
+"grass": {
+"color": "#ffffff",
+"rough": 1,
+"metal": 0,
+"tex": "grass",
+"tile": 6
+},
+"forest": {
+"color": "#ffffff",
+"rough": 1,
+"metal": 0,
+"tex": "forest",
+"tile": 5
+},
+"leaf": {
+"color": "#5f8f3a",
+"rough": 1,
+"metal": 0,
+"tex": "forest",
+"tile": 1.5,
+"boost": 2.2
+},
+"leaf_dark": {
+"color": "#3c6b34",
+"rough": 1,
+"metal": 0,
+"tex": "forest",
+"tile": 1.5,
+"boost": 2.2
+},
+"leaf_autumn": {
+"color": "#c98a3a",
+"rough": 1,
+"metal": 0,
+"tex": "forest",
+"tile": 1.5,
+"boost": 2.4
+},
+"soil": {
+"color": "#ffffff",
+"rough": 1,
+"metal": 0,
+"tex": "soil",
+"tile": 4
+},
+"sand": {
+"color": "#cdb98f",
+"rough": 1,
+"metal": 0,
+"tex": "concrete",
+"tile": 8
+},
+"rock": {
+"color": "#8a8580",
+"rough": 1,
+"metal": 0,
+"tex": "soil",
+"tile": 4,
+"boost": 3
+},
+"water": {
+"color": "#2c6f86",
+"rough": 1,
+"metal": 0.1,
+"tex": "water",
+"tile": 6
+},
+"ice": {
+"color": "#ffffff",
+"rough": 1,
+"metal": 0,
+"tex": "ice",
+"tile": 8
+},
+"crop_green": {
+"color": "#6f9a3c",
+"rough": 1,
+"metal": 0,
+"tex": "crop",
+"tile": 4
+},
+"crop_gold": {
+"color": "#d3a942",
+"rough": 1,
+"metal": 0,
+"tex": "crop",
+"tile": 4
+},
+"crop_red": {
+"color": "#a8503c",
+"rough": 1,
+"metal": 0,
+"tex": "crop",
+"tile": 4
+},
+"paint_white": {
+"color": "#e9e8e3",
+"rough": 0.55,
+"metal": 0,
+"tex": "concrete",
+"tile": 6
+},
+"paint_grey": {
+"color": "#8d9196",
+"rough": 0.6,
+"metal": 0.1,
+"tex": "concrete",
+"tile": 6
+},
+"paint_dark": {
+"color": "#2b2f35",
+"rough": 0.6,
+"metal": 0.1,
+"tex": "concrete",
+"tile": 6
+},
+"paint_orange": {
+"color": "#dd6a26",
+"rough": 0.55,
+"metal": 0,
+"tex": "concrete",
+"tile": 6
+},
+"paint_yellow": {
+"color": "#e3b23a",
+"rough": 0.55,
+"metal": 0,
+"tex": "concrete",
+"tile": 6
+},
+"paint_blue": {
+"color": "#38638c",
+"rough": 0.55,
+"metal": 0,
+"tex": "concrete",
+"tile": 6
+},
+"paint_green": {
+"color": "#5d8a63",
+"rough": 0.55,
+"metal": 0,
+"tex": "concrete",
+"tile": 6
+},
+"paint_red": {
+"color": "#b23a2c",
+"rough": 0.55,
+"metal": 0,
+"tex": "concrete",
+"tile": 6
+},
+"floor": {
+"color": "#a9a7a0",
+"rough": 0.7,
+"metal": 0,
+"tex": "concrete",
+"tile": 2
+},
+"wood": {
+"color": "#ffffff",
+"rough": 1,
+"metal": 0,
+"tex": "wood",
+"tile": 2
+},
+"wood_dark": {
+"color": "#7a5a44",
+"rough": 1,
+"metal": 0,
+"tex": "wood",
+"tile": 2
+},
+"fabric_blue": {
+"color": "#4d6d92",
+"rough": 1,
+"metal": 0,
+"tex": "fabric",
+"tile": 1
+},
+"fabric_warm": {
+"color": "#c9855a",
+"rough": 1,
+"metal": 0,
+"tex": "fabric",
+"tile": 1
+},
+"fabric_grey": {
+"color": "#8f9094",
+"rough": 1,
+"metal": 0,
+"tex": "fabric",
+"tile": 1
+},
+"fabric_white": {
+"color": "#e8e5dd",
+"rough": 1,
+"metal": 0,
+"tex": "fabric",
+"tile": 1
+},
+"fabric_green": {
+"color": "#66805a",
+"rough": 1,
+"metal": 0,
+"tex": "fabric",
+"tile": 1
+},
+"skin": {
+"color": "#c98f6b",
+"rough": 0.7,
+"metal": 0,
+"tex": null,
+"tile": 1
+},
+"hair": {
+"color": "#2a1f1a",
+"rough": 0.8,
+"metal": 0,
+"tex": null,
+"tile": 1
+}
+}

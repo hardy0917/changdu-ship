@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314171b'/%3E%3Cpath d='M3 12l4-2v12l-4-2zM8 5h4l1 8v6l-1 8H8zM14 11h11v10H14z' fill='%23f1efe9'/%3E%3Cpath d='M26 9q4 3 4 7t-4 7z' fill='%23ff5a1f'/%3E%3C/svg%3E">
+<title>三艘巨型飛船剖面圖</title>
+<meta name="claude:search" content="可以拆解的三艘巨型飛船 3D 剖面圖：50 公里的長渡號、比木星的一半還長的北冥號，以及比太陽系還大的圖南號。點選艙段進入內部，拉動滑桿逐層拆開，查看每個零件負責什麼，再放大到有人的比例。深色太空背景搭配白色說明欄。也叫宇宙飛船爆炸圖、互動剖面圖。">
+<meta name="description" content="在瀏覽器裡一層一層拆開三艘巨型飛船：50 公里的長渡號、比半顆木星還長的北冥號、比太陽系行星範圍還大的圖南號。可以看怎麼蓋、看藍圖，也能晃燃料、往黑洞丟東西。AI 製作，免費開源。">
+<link rel="canonical" href="https://hardy0917.github.io/changdu-ship/">
+<meta property="og:type" content="website"><meta property="og:url" content="https://hardy0917.github.io/changdu-ship/"><meta property="og:site_name" content="長渡號"><meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="三艘能拆開的巨型飛船｜Take apart three giant starships"><meta property="og:description" content="在瀏覽器裡一層一層拆開三艘巨型飛船：50 公里的長渡號、比半顆木星還長的北冥號、比太陽系行星範圍還大的圖南號。可以看怎麼蓋、看藍圖，也能晃燃料、往黑洞丟東西。AI 製作，免費開源。">
+<meta property="og:image" content="https://hardy0917.github.io/changdu-ship/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="拆成一層一層的長渡號，標題寫著一層一層拆開三艘巨型飛船">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+  <script type="module" crossorigin src="./assets/index-D6G9w78q.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/layers-Ot19iXjf.js">
+  <link rel="stylesheet" crossorigin href="./assets/layers-BzTA72lO.css">
+</head>
+<body>
+<canvas id="gl" aria-label="長渡號 3D 模型"></canvas>
+<svg id="lines" aria-hidden="true"></svg><div id="labels"></div>
+<header id="top"><button id="home" title="回到全船"><b>長渡號</b></button><div id="ships" role="group" aria-label="切換飛船"></div><nav id="crumb" aria-label="目前位置"></nav></header>
+<aside id="panel" aria-live="polite"></aside>
+<div id="tools">
+  <div id="flows" role="group" aria-label="系統流向"></div>
+  <div id="bar">
+    <label id="ex"><span>拆解</span><input id="exr" type="range" min="0" max="1" step="0.001" value="0" aria-label="拆解程度"><output id="exo">0%</output></label>
+    <button id="how">怎麼蓋</button><button id="bpb">藍圖</button><button id="matb" aria-pressed="false">材料</button><button id="cmp" aria-pressed="false">比大小</button><button id="cut" aria-pressed="false">剖面</button><button id="spin" aria-pressed="true">自轉</button><button id="lab" aria-pressed="true">標籤</button><button id="bg" aria-pressed="false">淺色背景</button>
+  </div>
+  <div id="btl" hidden><button id="btp">播放</button><button id="btb" aria-label="上一步">‹ 上一步</button><button id="btn" aria-label="下一步">下一步 ›</button><label id="btw"><input id="btr" type="range" min="0" max="14" step="0.001" value="0" aria-label="建造進度"><output id="bty"></output></label><button id="bts" title="播放速度">1×</button><button id="btx">結束</button></div>
+  <div id="strip"></div>
+</div>
+<div id="ruler"><canvas></canvas><div id="rbar"><button data-ruler>‹ 回到 3D</button><button id="rprev" aria-label="小一點">小一點</button><label><input id="rr" type="range" min="0" max="1" step="0.0005" value="0" aria-label="比例尺"></label><button id="rnext" aria-label="大一點">大一點</button><output id="rout"></output></div></div>
+<div id="bp"><canvas aria-label="藍圖"></canvas><div id="bpbar"><button data-bp="">‹ 回到 3D</button><button id="bpp" aria-label="上一張">上一張</button><select id="bps" aria-label="選圖紙"></select><button id="bpn" aria-label="下一張">下一張</button><button id="bpo" aria-label="縮小">－</button><button id="bpi" aria-label="放大">＋</button><button id="bpf">整張</button></div></div>
+<div id="tip" hidden></div><div id="busy" hidden><i></i><span></span></div>
+<div id="load"><div><h1>長渡號</h1><p id="lt">正在載入船體</p><div class="pb"><i id="lb"></i></div></div></div>
+<script>{const u=location.search+location.hash,h=document.querySelector("#load h1");if(/#(build-|bp-)?[NFR]\d\d/.test(u)||/ship=tunan/.test(u)&&!/#(build-|bp-)?[A-Z]\d\d/.test(u))h.textContent="圖南號";else if(/#(build-|bp-)?[KE]\d\d/.test(u)||/ship=beiming/.test(u)&&!/#(build-|bp-)?[A-Z]\d\d/.test(u))h.textContent="北冥號"}</script>
+</body>
+</html>
