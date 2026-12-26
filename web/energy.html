@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314171b'/%3E%3Cpath d='M3 12l4-2v12l-4-2zM8 5h4l1 8v6l-1 8H8zM14 11h11v10H14z' fill='%23f1efe9'/%3E%3Cpath d='M26 9q4 3 4 7t-4 7z' fill='%23ff5a1f'/%3E%3C/svg%3E">
+<title>能源演變：從化學火箭到中子星</title>
+<meta name="description" content="太空能源的九代演變：化學火箭、離子引擎、核分裂、核脈衝、核融合、戴森群、反物質、黑洞和中子星。每一代都有可以拆開的 3D 引擎，並比較能量、速度與功率。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body class="en">
+<canvas id="gl" aria-label="引擎 3D 模型"></canvas>
+<svg id="lines" aria-hidden="true"></svg><div id="labels"></div>
+<section id="chart" aria-label="九代能源比較圖"></section>
+<header id="top"><button id="home" title="回到九代總覽"><b>能源演變</b></button><div id="ships" role="group" aria-label="切換飛船"></div></header>
+<aside id="panel" aria-live="polite"></aside>
+<div id="tools">
+  <div id="bar"><label id="ex"><span>拆解</span><input id="exr" type="range" min="0" max="1" step="0.001" value="0" aria-label="拆解程度"><output id="exo">0%</output></label>
+    <button id="cut" aria-pressed="true">剖面</button><button id="lab" aria-pressed="true">標籤</button><button id="bg" aria-pressed="false">淺色背景</button><button id="prev">‹ 上一代</button><button id="next">下一代 ›</button></div>
+  <nav id="gens" aria-label="九代能源"></nav>
+</div>
+<div id="tip" hidden></div><div id="busy" hidden><i></i><span></span></div>
+<div id="load"><div><h1>能源演變</h1><p id="lt">正在載入</p><div class="pb"><i id="lb"></i></div></div></div>
+<script type="module" src="./src/energy.js"></script>
+</body>
+</html>

@@ -26,7 +26,7 @@ const partNo = (code, id) => INFO[code]?.parts.findIndex(p => p.id === id) + 1
 
 // ------------------------------------------------------------ 啟動
 async function boot() {
-  document.title = CFG.title; $('#home b').textContent = $('#load h1').textContent = CFG.name; $('#gl').setAttribute('aria-label', `${CFG.name} 3D 模型`); $('#ships').innerHTML = SHIPS.map(s => `<button data-ship="${s.key}" aria-pressed="${s.key === CFG.key}"><b>${s.name}</b><span>${s.size}</span></button>`).join('')
+  document.title = CFG.title; $('#home b').textContent = $('#load h1').textContent = CFG.name; $('#gl').setAttribute('aria-label', `${CFG.name} 3D 模型`); $('#ships').innerHTML = SHIPS.map(s => `<button data-ship="${s.key}" aria-pressed="${s.key === CFG.key}"><b>${s.name}</b><span>${s.size}</span></button>`).join('') + '<button data-ship="energy" aria-pressed="false"><b>能源<i>演變</i></b></button>'
   const [defs, m] = await Promise.all([fetch(`${BASE}materials.json`).then(r => r.json()), fetch(`${BASE}models/manifest.json`, { cache: 'no-cache' }).then(r => r.json())]); man = m
   stage = new Stage($('#gl')); mats = new Materials(defs, BASE, Math.min(8, stage.r.capabilities.getMaxAnisotropy())); flows = new Flows(stage.overScene)
   for (const q of MODULES) if (man[q.id]) { const o = models[q.id] = new Model(q.id, man[q.id], mats, BASE); o.x0 = q.id === AX ? 0 : q.x; o.moveTo(o.x0); o.root.visible = q.id !== AX; stage.scene.add(o.root); stage.pickScene.add(o.proxy) }
@@ -173,7 +173,7 @@ function ui() {
     else if (S.cmp) h = S.ruler ? ruler.panel() : `<button class="back" data-cmp>‹ 全船總覽</button><h2>${CFG.cmpH2}</h2><p>${CFG.cmpP}</p><button class="how2" data-ruler><b>拉一條比例尺</b><span>從台北 101 一路放大到銀河系，三艘船都在上面</span></button>${INFO[XC].parts.map(p => `<h3>${esc(p.name)} <small>${esc(p.role)}</small></h3><p>${esc(p.desc)}</p>`).join('')}${CFG.cmpEnd}`
     else h = `<h2>${CFG.h2}</h2><p>${CFG.intro}</p>
       <ul class="how">${HOWTO}</ul>
-      ${howCard(null, '看它怎麼蓋起來', CFG.how)}<button class="how2 lay" data-bp=""><b>看藍圖</b><span>三視圖、剖面、尺寸和零件編號，可以一直放大</span></button><button class="how2 lay" data-mat=""><b>看要用哪些材料</b><span>${bom.list.length} 種材料、從哪裡來、怎麼做、每一步用掉多少</span></button>${CFG.layers ? `<button class="how2 lay" data-mod="${AX}"><b>${CFG.layers[0]}</b><span>${CFG.layers[1]}</span></button>` : ''}${CFG.botsCard ? `<button class="how2 lay" data-det="${BOTS[0]}"><b>${CFG.botsCard[0]}</b><span>${CFG.botsCard[1]}</span></button>` : ''}
+      ${howCard(null, '看它怎麼蓋起來', CFG.how)}<button class="how2 lay" data-bp=""><b>看藍圖</b><span>三視圖、剖面、尺寸和零件編號，可以一直放大</span></button><button class="how2 lay" data-mat=""><b>看要用哪些材料</b><span>${bom.list.length} 種材料、從哪裡來、怎麼做、每一步用掉多少</span></button><button class="how2 lay" data-ship="energy" data-at="${{ changdu: 'fusion', beiming: 'hole', tunan: 'neutron' }[CFG.key]}"><b>這種能源怎麼來的</b><span>從化學火箭到中子星，九代能源的演變</span></button>${CFG.layers ? `<button class="how2 lay" data-mod="${AX}"><b>${CFG.layers[0]}</b><span>${CFG.layers[1]}</span></button>` : ''}${CFG.botsCard ? `<button class="how2 lay" data-det="${BOTS[0]}"><b>${CFG.botsCard[0]}</b><span>${CFG.botsCard[1]}</span></button>` : ''}
       ${stats(CFG.stats)}
       <p style="font-size:14px;color:var(--mut)">${CFG.note}</p>
       <h3>艙段 <small>由船頭到船尾</small></h3><ol class="pl">${live.map(i => `<li><button data-mod="${i}"><i>${IDS.indexOf(i) + 1}</i><b>${esc(INFO[i].name)}</b><span>${esc(INFO[i].tagline)}</span></button></li>`).join('')}</ol>
@@ -243,7 +243,7 @@ function hitInfo(P) {      // 點到的零件 → 可前往的目標
 function pickAt(x, y) { for (const o of Object.values(models)) o.syncProxy(); return Model.byId.get(stage.pick(x, y)) }
 function act(t) {
   const d = t.dataset; if ('mat' in d) return void openMat(d.mat); if ('bat' in d) return void startBuild(null, +d.bat); if ('bp' in d) return void (S.bp ? closeBp() : openBp(d.bp || null)); if (S.bp && 'sheet' in d) return void openBp(d.sheet || null); if (S.bp && 'bpart' in d) { bp.select(d.bpart); if (d.bpart) bp.zoomPart(d.bpart); else bp.fit(); return void bpUi() }
-  if ('ruler' in d) return void toggleRuler(!S.ruler); if (d.rk) return void ruler.to(+d.rk); if (d.ship) return d.ship !== CFG.key && void (location.href = location.pathname + (d.ship === 'changdu' ? '' : `?ship=${d.ship}`) + (S.bp ? '#bp' : ''))
+  if ('ruler' in d) return void toggleRuler(!S.ruler); if (d.rk) return void ruler.to(+d.rk); if (d.ship === 'energy') return void (location.href = `./energy.html${d.at ? '#' + d.at : ''}`); if (d.ship) return d.ship !== CFG.key && void (location.href = location.pathname + (d.ship === 'changdu' ? '' : `?ship=${d.ship}`) + (S.bp ? '#bp' : ''))
   if ('build' in d) return void startBuild(d.build || null); if ('bexit' in d) return void endBuild(); if (d.bstep) return seekBuild(+d.bstep, true); if ('bmod' in d) return void startBuild(d.bmod || null, d.bmod ? 0 : S.bT ?? 0)
   if (build.on && t.closest?.('#crumb')) { S.bT = null; if (d.mod === build.code || 'part' in d) return void endBuild(); if (d.mod) return void go({ level: 'module', code: d.mod }) }
   if (build.on && d.mod) { if (build.code) startBuild(d.mod); else { const k = d.mod === AX ? CFG.axisStage : STAGES.findIndex(s => s.do?.some(q => q[0] === d.mod)); if (k >= 0) seekBuild(k, true) } return }

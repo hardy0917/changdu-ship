@@ -359,7 +359,7 @@ ST = _State()
 
 def reset(code):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    ST.code = code; ST.objs = []; ST.inst = []; ST.anchors = {}; ST.lights = []; ST.views = []; ST.detail = code[0] in 'DEFR'
+    ST.code = code; ST.objs = []; ST.inst = []; ST.anchors = {}; ST.lights = []; ST.views = []; ST.detail = code[0] in 'DEFRP'
     ST.col = bpy.data.collections.new('ship'); bpy.context.scene.collection.children.link(ST.col)
 
 
