@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314171b'/%3E%3Cpath d='M3 12l4-2v12l-4-2zM8 5h4l1 8v6l-1 8H8zM14 11h11v10H14z' fill='%23f1efe9'/%3E%3Cpath d='M26 9q4 3 4 7t-4 7z' fill='%23ff5a1f'/%3E%3C/svg%3E">
-<title>長渡號剖面圖</title>
-<meta name="claude:search" content="可以拆解的兩艘巨型飛船 3D 剖面圖：50 公里的長渡號，以及比木星的一半還長的北冥號。點選艙段進入內部，拉動滑桿逐層拆開，查看每個零件負責什麼，再放大到有人的比例。深色太空背景搭配白色說明欄。也叫宇宙飛船爆炸圖、互動剖面圖。">
+<title>三艘巨型飛船剖面圖</title>
+<meta name="claude:search" content="可以拆解的三艘巨型飛船 3D 剖面圖：50 公里的長渡號、比木星的一半還長的北冥號，以及比太陽系還大的圖南號。點選艙段進入內部，拉動滑桿逐層拆開，查看每個零件負責什麼，再放大到有人的比例。深色太空背景搭配白色說明欄。也叫宇宙飛船爆炸圖、互動剖面圖。">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
 <link rel="stylesheet" href="./src/style.css">
@@ -23,9 +23,10 @@
   <div id="btl" hidden><button id="btp">播放</button><button id="btb" aria-label="上一步">‹ 上一步</button><button id="btn" aria-label="下一步">下一步 ›</button><label id="btw"><input id="btr" type="range" min="0" max="14" step="0.001" value="0" aria-label="建造進度"><output id="bty"></output></label><button id="bts" title="播放速度">1×</button><button id="btx">結束</button></div>
   <div id="strip"></div>
 </div>
+<div id="ruler"><canvas></canvas><div id="rbar"><button data-ruler>‹ 回到 3D</button><button id="rprev" aria-label="小一點">小一點</button><label><input id="rr" type="range" min="0" max="1" step="0.0005" value="0" aria-label="比例尺"></label><button id="rnext" aria-label="大一點">大一點</button><output id="rout"></output></div></div>
 <div id="tip" hidden></div><div id="busy" hidden><i></i><span></span></div>
 <div id="load"><div><h1>長渡號</h1><p id="lt">正在載入船體</p><div class="pb"><i id="lb"></i></div></div></div>
-<script>if(/ship=beiming|#(build-)?[KE]\d\d/.test(location.search+location.hash))document.querySelector("#load h1").textContent="北冥號"</script>
+<script>{const u=location.search+location.hash,h=document.querySelector("#load h1");if(/#(build-)?[NFR]\d\d/.test(u)||/ship=tunan/.test(u)&&!/#(build-)?[A-Z]\d\d/.test(u))h.textContent="圖南號";else if(/#(build-)?[KE]\d\d/.test(u)||/ship=beiming/.test(u)&&!/#(build-)?[A-Z]\d\d/.test(u))h.textContent="北冥號"}</script>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

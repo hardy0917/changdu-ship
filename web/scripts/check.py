@@ -5,7 +5,7 @@ simp='这个们说对时动车门问间长发电厂风机场护从舱体给让�
 simp=set('这们说对时动车门问间长发电厂风机场护从舱给让还过进远边线组织构处层级设备务导轨总应变压装')-set('理')
 def say(*a):
     global bad; bad+=1; print(' ',*a)
-for c in [f'{t}{i:02d}' for i in range(1,14) for t in 'MD']+[f'K{i:02d}' for i in range(1,13)]+['E04','E05','E06','E09','E12']:
+for c in [f'{t}{i:02d}' for i in range(1,14) for t in 'MD']+[f'K{i:02d}' for i in range(1,13)]+['E04','E05','E06','E09','E12']+[f'N{i:02d}' for i in range(1,13)]+['F04','F05','F06','F07','F10']+[f'R{i:02d}' for i in range(1,9)]:
     f=f'{R}/src/data/{c}.json'; m=man.get(c); print(c, end=' ')
     if not m: print('沒有模型'); continue
     n=sum(m.get(g,{}).get('inst_tris',0) for g in('ext','int','all')); d=sum(m.get(g,{}).get('draws',0) for g in('ext','int','all')); sz=sum(v['size']+v.get('inst',0) for v in m['files'].values()); print(f'三角 {n/1e6:.2f}M draw {d} {sz/1e6:.1f}MB', end='')
@@ -17,7 +17,7 @@ for c in [f'{t}{i:02d}' for i in range(1,14) for t in 'MD']+[f'K{i:02d}' for i i
     if len(a)!=len(set(a)): say('重複 id')
     for k in('name','tagline','summary','stats'):
         if not j.get(k): say('缺',k)
-    if c[0] in 'DE' and (j.get('host')!={'D':'M','E':'K'}[c[0]]+c[1:] or len(j.get('at',[]))!=3): say('host/at 有誤',j.get('host'),j.get('at'))
+    if c[0] in 'DEFR' and (j.get('host')!=('N08' if c[0]=='R' else {'D':'M','E':'K','F':'N'}[c[0]]+c[1:]) or len(j.get('at',[]))!=3): say('host/at 有誤',j.get('host'),j.get('at'))
     for p in j['parts']:
         if not p.get('role') or not p.get('desc'): say(p['id'],'缺 role/desc')
         elif len(p['role'])>28 or not 34<=len(p['desc'])<=150: say(p['id'],'長度',len(p['role']),len(p['desc']))

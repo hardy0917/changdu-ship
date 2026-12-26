@@ -3,13 +3,15 @@ import { Stage } from './stage.js'
 import { Materials } from './materials.js'
 import { Model } from './model.js'
 import { Flows } from './flows.js'
-import { MODULES, SIL, HERO, FLOWS, TUNE, CFG, OTHER, SHIPS, STAGES, STEPS } from './ship.js'
+import { MODULES, SIL, HERO, FLOWS, TUNE, CFG, OTHERS, SHIPS, STAGES, STEPS, BOTS } from './ship.js'
 import { HOWTO } from './ship-a.js'
 import { Build } from './build.js'
 import { BuildK } from './build-k.js'
+import { BuildN } from './build-n.js'
+import { Ruler } from './ruler.js'
 
 const $ = s => document.querySelector(s), BASE = import.meta.env.BASE_URL, reduce = matchMedia('(prefers-reduced-motion:reduce)').matches
-const INFO = Object.fromEntries(Object.entries(import.meta.glob('./data/*.json', { eager: true, import: 'default' })).map(([k, v]) => [k.match(/([MDXKEY]\d\d)/)[1], v]))
+const INFO = Object.fromEntries(Object.entries(import.meta.glob('./data/*.json', { eager: true, import: 'default' })).map(([k, v]) => [k.match(/([A-Z]\d\d)\.json/)[1], v]))
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 const POS = Object.fromEntries(MODULES.map(m => [m.id, m])), IDS = MODULES.map(m => m.id)
 const AX = CFG.axis, XC = CFG.cmp
@@ -27,7 +29,7 @@ async function boot() {
   for (const q of MODULES) if (man[q.id]) { const o = models[q.id] = new Model(q.id, man[q.id], mats, BASE); o.x0 = q.id === AX ? 0 : q.x; o.moveTo(o.x0); o.root.visible = q.id !== AX; stage.scene.add(o.root); stage.pickScene.add(o.proxy) }
   for (const c in man) INFO[c] ??= { id: c, name: c, tagline: '', summary: '', stats: [], parts: man[c].parts.map(id => ({ id, name: id, role: '', desc: '' })) }
   if (man[XC]) { const o = models[XC] = new Model(XC, man[XC], mats, BASE); o.x0 = 0; o.root.position.set(...CFG.cmpPos); o.root.updateMatrix(); o.root.visible = false; stage.scene.add(o.root); stage.pickScene.add(o.proxy) } else $('#cmp').hidden = true
-  build = new (CFG.key === 'beiming' ? BuildK : Build)({ stage, models, mats, man, base: BASE }); buildStrip(); buildFlows(); bind(); layout()
+  build = new ({ beiming: BuildK, tunan: BuildN }[CFG.key] ?? Build)({ stage, models, mats, man, base: BASE }); buildStrip(); buildFlows(); bind(); layout()
   const list = IDS.filter(i => models[i] && i !== AX), tot = list.reduce((s, i) => s + models[i].size(['ext']), 0); let n = 0
   const deep = parseHash(); await Promise.all(list.map(i => models[i].load(['ext'], b => { n += b; $('#lb').style.width = `${n / tot * 100}%`; $('#lt').textContent = `正在載入船體 ${(n / 1e6).toFixed(1)} / ${(tot / 1e6).toFixed(1)} MB` })))
   ready = true; const v = shipView(); place({ ...v, dist: v.dist * 1.35, az: v.az - 26, el: v.el + 8 })
@@ -42,7 +44,7 @@ async function need(o, groups, what) {
   const tot = o.size(groups); if (!tot) return o.load(groups); let n = 0; const b = $('#busy'); b.hidden = false; const up = () => { b.firstChild.style.width = `${n / tot * 100}%`; b.lastChild.textContent = `載入${what} ${(n / 1e6).toFixed(1)} / ${(tot / 1e6).toFixed(1)} MB` }; up()
   try { await o.load(groups, k => { n += k; up() }) } finally { b.hidden = true }
 }
-function parseHash() { const h = decodeURIComponent(location.hash.slice(1)), [c, p] = h.split('.'), b = c.match(/^build(?:-([MK]\d\d))?$/); if (b) return { build: true, code: models[b[1]] ? b[1] : null, T: Math.max(0, (+p || 1) - 1) }; return models[c] ? { level: 'module', code: c, part: p } : /^[DE]/.test(c) && man[c] ? { level: 'detail', code: c, part: p } : {} }
+function parseHash() { const h = decodeURIComponent(location.hash.slice(1)), [c, p] = h.split('.'), b = c.match(/^build(?:-([MKNR]\d\d))?$/); if (b) return { build: true, code: man[b[1]] && STEPS[b[1]] ? b[1] : null, T: Math.max(0, (+p || 1) - 1) }; return models[c] ? { level: 'module', code: c, part: p } : /^[DEFR]/.test(c) && man[c] ? { level: 'detail', code: c, part: p } : {} }
 
 // ------------------------------------------------------------ 視角
 const viewOf = (code, name) => man[code]?.views.find(v => v.name === name)
@@ -79,7 +81,7 @@ async function go(n, { dur = 1.6, keep = false } = {}) {
   if (build.on) quitBuild()
   const prev = { ...S }, chg = n.level !== S.level || n.code !== S.code
   if (n.level !== 'ship' && !man[n.code]) return
-  Object.assign(S, { level: n.level, code: n.code ?? null, part: n.part || null }); if (chg) { S.cmp = false; S.flow = null; flows.set(null); S.explode = 0; S.cut = n.level !== 'ship' }
+  Object.assign(S, { level: n.level, code: n.code ?? null, part: n.part || null }); if (chg) { S.cmp = false; if (S.ruler) toggleRuler(false); S.flow = null; flows.set(null); S.explode = 0; S.cut = n.level !== 'ship' }
   history.replaceState(null, '', n.level === 'ship' ? location.pathname + location.search : `#${n.code}${S.part ? '.' + S.part : ''}`); ui(); layout()
   if (n.level === 'detail') { const o = models[n.code] ??= Object.assign(new Model(n.code, man[n.code], mats, BASE), { x0: 0, detail: true }); if (!o.root.parent) { o.root.visible = false; stage.scene.add(o.root); stage.pickScene.add(o.proxy) } await need(o, ['all'], '特寫') }
   else if (n.level === 'module') await need(models[n.code], ['ext', 'int'], '內部')
@@ -105,19 +107,25 @@ function radius(o) { if (o._r) return o._r; const b = new THREE.Box3(); for (con
 function reveal(id) {
   const o = models[S.code], P = o?.parts.get(id); if (!P) return
   if (S.level === 'module' && !S.cut && S.explode < .2 && !P.objs.some(q => q.ext)) { S.cut = true; ui() }
-  const b = new THREE.Box3(), t = new THREE.Box3(); o.root.updateWorldMatrix(true, true); for (const q of P.objs) { if (S.cut && q.cut) continue; for (const m of q.meshes) { if (m.isInstancedMesh) { m.computeBoundingBox(); t.copy(m.boundingBox) } else { m.geometry.computeBoundingBox(); t.copy(m.geometry.boundingBox) } b.union(t.applyMatrix4(m.matrixWorld)) } } if (b.isEmpty()) return
-  const c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2, dv = defaultView(), a = o.anchor(id, new THREE.Vector3()); if (a && r > dv.r * .12) c.lerp(a, .35)
+  if (S.level === 'module' && S.cut && P.objs.length && P.objs.every(q => q.cut)) { S.cut = false; ui() }
+  const b = new THREE.Box3(), t = new THREE.Box3(); o.root.updateMatrixWorld(true); let one = null; for (const q of P.objs) { if (S.cut && q.cut) continue; const u = new THREE.Box3(); for (const m of q.meshes) { if (m.isInstancedMesh) { m.computeBoundingBox(); t.copy(m.boundingBox) } else { m.geometry.computeBoundingBox(); t.copy(m.geometry.boundingBox) } u.union(t.applyMatrix4(m.matrixWorld)) } b.union(u); if (innerWidth <= 820 && P.objs.length > 1 && !one && !u.isEmpty()) one = u /* 手機畫面窄，分散的零件只對準第一個 */ } if (b.isEmpty()) return
+  const c = b.getCenter(new THREE.Vector3()); let r = b.getSize(new THREE.Vector3()).length() / 2; const dv = defaultView(), a = o.anchor(id, new THREE.Vector3()); if (a && r > dv.r * .12) { c.lerp(a, .35) }
+  const w = one ? one.getSize(new THREE.Vector3()).length() / 2 : r; if (r > w * 1.8) { one.getCenter(c); r = w }
   const free = 1 - (stage.shift.x + stage.shift.z) / stage.w; fly({ t: c, d: stage.cam.position.clone().sub(stage.ctl.target).normalize(), r: THREE.MathUtils.clamp(r * 3.6 / Math.sqrt(free), dv.r * .16, dv.r * 1.05) }, 1.2)
 }
-async function compare() { S.cmp = !S.cmp; if (S.cmp) { S.flow = null; flows.set(null); S.explode = 0; S.cut = false; await need(models[XC], ['ext'], '比例參考') } ui(); fly(defaultView(), 2.2) }
+async function compare() { if (S.ruler) toggleRuler(false); S.cmp = !S.cmp; if (S.cmp) { S.flow = null; flows.set(null); S.explode = 0; S.cut = false; await need(models[XC], ['ext'], '比例參考') } ui(); fly(defaultView(), 2.2) }
+/** 比例尺：2D 對數縮放，蓋在 3D 畫面上 */
+let ruler = null
+function toggleRuler(on) { ruler ??= new Ruler($('#ruler'), CFG.key, () => { if (S.ruler) ui() }); S.ruler = on; document.body.classList.toggle('rul', on); if (on) ruler.open(); ui(); layout() }
 function setExplode(v, user) { const was = S.explode; S.explode = v; $('#exr').value = v; if (was < .35 !== v < .35) fly(defaultView(), 1.6); if (v > .02 && S.level === 'ship') idle(true); if (!user) ui(); bar() }
 
 // ------------------------------------------------------------ 介面
 function layout() { const m = innerWidth <= 820, pw = m ? 0 : $('#panel').offsetWidth; stage.setFree(m ? 0 : 0, 60, pw, m ? innerHeight * .42 + 60 : $('#tools').offsetHeight + 6) }
-function bar() { document.body.classList.toggle('bld', build.on); $('#btl').hidden = !build.on; $('#bar').hidden = build.on; $('#how').hidden = S.level === 'detail'; if (build.on) buildBar(); $('#exr').style.setProperty('--v', `${S.explode * 100}%`); $('#exo').textContent = `${Math.round(S.explode * 100)}%`; $('#cut').setAttribute('aria-pressed', S.cut); $('#spin').setAttribute('aria-pressed', S.spin); $('#lab').setAttribute('aria-pressed', S.labels); const pp = S.level === 'detail' ? S.paper.detail : S.paper.space; $('#bg').setAttribute('aria-pressed', pp); document.body.classList.toggle('light', pp); $('#cmp').hidden = S.level !== 'ship' || !models[XC]; $('#cmp').setAttribute('aria-pressed', S.cmp); $('#spin').hidden = S.cut || S.explode > .01 || !CFG.spins.length || !(S.level === 'ship' || CFG.spins.includes(S.code)); { const o = models[S.code]; $('#cut').hidden = S.level === 'detail' && !!o?.ready && !o.objs.some(q => q.cut) } }
+function bar() { document.body.classList.toggle('bld', build.on); $('#btl').hidden = !build.on; $('#bar').hidden = build.on; $('#how').hidden = S.level === 'detail' && !STEPS[S.code]; if (build.on) buildBar(); $('#exr').style.setProperty('--v', `${S.explode * 100}%`); $('#exo').textContent = `${Math.round(S.explode * 100)}%`; $('#cut').setAttribute('aria-pressed', S.cut); $('#spin').setAttribute('aria-pressed', S.spin); $('#lab').setAttribute('aria-pressed', S.labels); const pp = S.level === 'detail' ? S.paper.detail : S.paper.space; $('#bg').setAttribute('aria-pressed', pp); document.body.classList.toggle('light', pp); $('#cmp').hidden = S.level !== 'ship' || !models[XC]; $('#cmp').setAttribute('aria-pressed', S.cmp); $('#spin').hidden = S.cut || S.explode > .01 || !CFG.spins.length || !(S.level === 'ship' || CFG.spins.includes(S.code)); { const o = models[S.code]; $('#cut').hidden = S.level === 'detail' && !!o?.ready && !o.objs.some(q => q.cut) } }
 const stats = a => a?.length ? `<div class="st">${a.map(([k, v]) => `<div><b${[...String(v)].reduce((n, c) => n + (c > '\u2e80' ? 1 : .56), 0) > 7.2 ? ' class="s"' : ''}>${esc(v)}</b><span>${esc(k)}</span></div>`).join('')}</div>` : ''
 const plist = code => `<ol class="pl">${INFO[code].parts.map((p, i) => `<li><button data-part="${esc(p.id)}" class="${p.id === S.part ? 'on' : ''}"><i>${i + 1}</i><b>${esc(p.name)}</b><span>${esc(p.role)}</span></button></li>`).join('')}</ol>`
-const detOf = code => Object.values(INFO).find(d => d.host === code && man[d.id])
+const isBot = c => /^R/.test(c ?? ''), detOf = code => Object.values(INFO).find(d => d.host === code && man[d.id] && !isBot(d.id)), botsOf = (code, part) => INFO[BOTS[0]]?.host === code && (!part || /robot|hive|seed|printer/.test(part)) ? (part === 'seed' ? [BOTS[0]] : BOTS) : []
+const botGrid = (list, t, d) => list?.length ? `<h3>${t}${d ? ` <small>${d}</small>` : ''}</h3><div class="bots">${list.map(c => `<button data-det="${c}" class="${c === S.code ? 'on' : ''}"><img src="${BASE}thumbs/${c}.jpg" alt="" loading="lazy"><b>${esc(INFO[c].name)}</b><span>${esc(INFO[c].stats[0][1])}</span></button>`).join('')}</div>` : ''
 const detCard = d => d ? `<button class="det" data-det="${d.id}"><img src="${BASE}thumbs/${d.id}.jpg" alt="" loading="lazy" onerror="this.remove()"><div><b>放大看：${esc(d.name)}</b><span>${esc(d.scale ?? '')}${d.human === false ? '' : '，有真人比例'}</span></div></button>` : ''
 function ui() {
   $('#exr').value = S.explode; bar(); const P = $('#panel'), I = INFO[S.code]; let h = ''
@@ -125,22 +133,23 @@ function ui() {
   if (build.on) h = buildPanel(I)
   else if (S.level === 'ship') {
     if (S.flow) { const f = FLOWS.find(f => f.id === S.flow); h = `<button class="back" data-flow="">‹ 全船總覽</button><h2>${f.name}怎麼走</h2><p>${esc(f.text)}</p><h3>經過的艙段</h3><ol class="steps">${f.steps.map(([m, t]) => `<li><button data-mod="${m}"><b>${esc(INFO[m]?.name ?? m)}</b><span>${esc(t)}</span></button></li>`).join('')}</ol>` }
-    else if (S.cmp) h = `<button class="back" data-cmp>‹ 全船總覽</button><h2>${CFG.cmpH2}</h2><p>${CFG.cmpP}</p>${INFO[XC].parts.map(p => `<h3>${esc(p.name)} <small>${esc(p.role)}</small></h3><p>${esc(p.desc)}</p>`).join('')}${CFG.cmpEnd}`
+    else if (S.cmp) h = S.ruler ? ruler.panel() : `<button class="back" data-cmp>‹ 全船總覽</button><h2>${CFG.cmpH2}</h2><p>${CFG.cmpP}</p><button class="how2" data-ruler><b>拉一條比例尺</b><span>從台北 101 一路放大到銀河系，三艘船都在上面</span></button>${INFO[XC].parts.map(p => `<h3>${esc(p.name)} <small>${esc(p.role)}</small></h3><p>${esc(p.desc)}</p>`).join('')}${CFG.cmpEnd}`
     else h = `<h2>${CFG.h2}</h2><p>${CFG.intro}</p>
       <ul class="how">${HOWTO}</ul>
-      ${howCard(null, '看它怎麼蓋起來', CFG.how)}${CFG.layers ? `<button class="how2 lay" data-mod="${AX}"><b>${CFG.layers[0]}</b><span>${CFG.layers[1]}</span></button>` : ''}
+      ${howCard(null, '看它怎麼蓋起來', CFG.how)}${CFG.layers ? `<button class="how2 lay" data-mod="${AX}"><b>${CFG.layers[0]}</b><span>${CFG.layers[1]}</span></button>` : ''}${CFG.botsCard ? `<button class="how2 lay" data-det="${BOTS[0]}"><b>${CFG.botsCard[0]}</b><span>${CFG.botsCard[1]}</span></button>` : ''}
       ${stats(CFG.stats)}
       <p style="font-size:14px;color:var(--mut)">${CFG.note}</p>
       <h3>艙段 <small>由船頭到船尾</small></h3><ol class="pl">${live.map(i => `<li><button data-mod="${i}"><i>${IDS.indexOf(i) + 1}</i><b>${esc(INFO[i].name)}</b><span>${esc(INFO[i].tagline)}</span></button></li>`).join('')}</ol>
-      <h3>另一艘船</h3><button class="det" data-ship="${OTHER.key}"><img src="${BASE}thumbs/${OTHER.key}.jpg" alt="" loading="lazy" onerror="this.remove()"><div><b>${OTHER.name}　${OTHER.size}</b><span>${OTHER.card}</span></div></button>`
+      ${botGrid(BOTS, `${BOTS.length} 種施工機器`, '點進去看用什麼做、怎麼做')}
+      <h3>另外兩艘船</h3>${OTHERS.map(o => `<button class="det" data-ship="${o.key}"><img src="${BASE}thumbs/${o.key}.jpg" alt="" loading="lazy" onerror="this.remove()"><div><b>${o.name}　${o.size}</b><span>${o.card}</span></div></button>`).join('')}`
   } else if (S.part && partInfo(S.code, S.part)) {
     const p = partInfo(S.code, S.part), k = partNo(S.code, S.part), n = I.parts.length, a = I.parts[(k - 2 + n) % n], b = I.parts[k % n]
-    h = `<button class="back" data-part="">‹ ${esc(I.name)}</button><h2>${esc(p.name)}</h2><div class="role">${esc(p.role)}</div><p>${esc(p.desc)}</p>${stats(p.specs)}<div class="nav"><button data-part="${esc(a.id)}">上一個<br><b>${esc(a.name)}</b></button><button data-part="${esc(b.id)}">下一個<br><b>${esc(b.name)}</b></button></div>${S.level === 'module' ? detCard(detOf(S.code)) : ''}`
+    h = `<button class="back" data-part="">‹ ${esc(I.name)}</button><h2>${esc(p.name)}</h2><div class="role">${esc(p.role)}</div><p>${esc(p.desc)}</p>${stats(p.specs)}<div class="nav"><button data-part="${esc(a.id)}">上一個<br><b>${esc(a.name)}</b></button><button data-part="${esc(b.id)}">下一個<br><b>${esc(b.name)}</b></button></div>${S.level === 'module' ? detCard(detOf(S.code)) + botGrid(botsOf(S.code, S.part), '點進去看機器') : ''}`
   } else {
     const L = live, i = L.indexOf(S.code), a = L[(i - 1 + L.length) % L.length], b = L[(i + 1) % L.length]
-    h = `${S.level === 'detail' ? `<button class="back" data-mod="${I.host}">‹ 回到${esc(INFO[I.host]?.name)}</button>` : ''}<h2>${esc(I.name)}</h2><p class="tag">${esc(I.tagline)}</p><p>${esc(I.summary)}</p>${stats(I.stats)}${S.level === 'module' ? detCard(detOf(S.code)) + howCard(S.code, '看這一段怎麼組裝', `${STEPS[S.code].length} 個步驟，從第一根骨架到完工`) : ''}<h3>零件 <small>${I.parts.length} 項，由外到內</small></h3>${plist(S.code)}${S.level === 'module' ? `<div class="nav"><button data-mod="${a}">上一段<br><b>${esc(INFO[a].name)}</b></button><button data-mod="${b}">下一段<br><b>${esc(INFO[b].name)}</b></button></div>` : ''}`
+    h = `${S.level === 'detail' ? isBot(S.code) && S.bT != null ? '<button class="back" data-bmod="">‹ 回到全船建造</button>' : `<button class="back" data-mod="${I.host}">‹ 回到${esc(INFO[I.host]?.name)}</button>` : ''}<h2>${esc(I.name)}</h2><p class="tag">${esc(I.tagline)}</p><p>${esc(I.summary)}</p>${stats(I.stats)}${S.level === 'module' ? detCard(detOf(S.code)) + howCard(S.code, '看這一段怎麼組裝', `${STEPS[S.code].length} 個步驟，從第一根骨架到完工`) : isBot(S.code) ? howCard(S.code, `看${I.name}怎麼做出來`, `${STEPS[S.code].length} 個步驟，一件一件裝上去`) : ''}${S.level === 'module' ? botGrid(botsOf(S.code), '住在這裡的施工機器') : ''}<h3>零件 <small>${isBot(S.code) ? `${I.parts.length} 項，點開看用什麼做` : `${I.parts.length} 項，由外到內`}</small></h3>${plist(S.code)}${isBot(S.code) ? botGrid(BOTS, '其他施工機器') : ''}${S.level === 'module' ? `<div class="nav"><button data-mod="${a}">上一段<br><b>${esc(INFO[a].name)}</b></button><button data-mod="${b}">下一段<br><b>${esc(INFO[b].name)}</b></button></div>` : ''}`
   }
-  const key = [S.level, S.code, S.part, S.flow, S.cmp, build.on && 'b' + build.idx].join(); if (P.dataset.k !== key) { P.innerHTML = h; P.scrollTop = 0; P.dataset.k = key }
+  const key = [S.level, S.code, S.part, S.flow, S.cmp, S.ruler && 'r' + ruler.i, build.on && 'b' + build.idx].join(); if (P.dataset.k !== key) { const y = S.ruler && /r\d+,/.test(P.dataset.k) ? P.scrollTop : 0; P.innerHTML = h; P.scrollTop = y; P.dataset.k = key; if (S.ruler) { const e = P.querySelector('.pl .on'); if (e) { const a = e.getBoundingClientRect(), q = P.getBoundingClientRect(); if (a.bottom > q.bottom - 8) P.scrollTop += a.bottom - q.bottom + 60; else if (y && a.top < q.top + 8) P.scrollTop -= q.top - a.top + 60 } } }
   const host = S.level === 'detail' ? I.host : S.level === 'module' ? S.code : null
   $('#crumb').innerHTML = host ? `<button data-home>全船</button><em>›</em><button data-mod="${host}">${esc(INFO[host]?.name)}</button>${S.level === 'detail' ? `<em>›</em><button data-part="">${esc(I.name)}</button>` : ''}` : ''
   for (const g of document.querySelectorAll('#strip g[data-mod]')) g.classList.toggle('on', g.dataset.mod === host)
@@ -157,8 +166,8 @@ function buildFlows() { $('#flows').innerHTML = `<span>看系統怎麼流動</sp
 let labs = []; const v3 = new THREE.Vector3()
 function buildLabels() {
   const L = $('#labels'), I = INFO[S.code]; labs = []; const add = (id, no, name, get, cls = '') => labs.push({ id, no, name, get, cls })
-  if (build.on) { if (build.code) { const c = S.code; for (const q of build.stageNow.p) { const id = q.split(':')[0]; if (['spine', 'collar'].includes(id)) continue; const p = partInfo(c, id); if (p) add(id, partNo(c, id), p.name, o => models[c].ready && build.P?.some(g => g.step === build.idx && !g.skin && g.p > .12) && !!models[c].anchor(id, o) && (models[c].cut || models[c].anchors[id].ext)) } } else for (const [k, t, u] of build.stageNow.tags) add(k, '', t, o => build.tag(k, o, u)) }
-  else if (S.cmp) { for (const p of INFO[XC].parts) add(p.id, '', CFG.cmpShort?.includes(p.id) ? p.name : `${p.name}　${p.role}`, o => models[XC].ready && !!models[XC].anchor(p.id, o), 'near'); if (CFG.cmpSelf) add('_self', '', CFG.cmpSelf, o => (o.set(110, 28, 12), true), 'near') }
+  if (build.on) { if (build.code) { const c = S.code; for (const q of build.stageNow.p) { const id = q.split(':')[0]; if (['spine', 'collar'].includes(id)) continue; const p = partInfo(c, id); if (p) add(id, partNo(c, id), p.name, o => models[c].ready && build.P?.some(g => g.step === build.idx && !g.skin && g.p > .12) && !!models[c].anchor(id, o) && (models[c].cut || models[c].anchors[id].ext)) } } else for (const [k, t, u] of build.stageNow.tags) add(k, '', t, o => build.tag(k, o, u), tagGo(k) ? '' : 'inert') }
+  else if (S.cmp) { for (const p of INFO[XC].parts) add(p.id, '', CFG.cmpShort?.includes(p.id) || innerWidth <= 820 ? p.name : `${p.name}　${p.role}`, o => models[XC].ready && !!models[XC].anchor(p.id, o), 'near'); if (CFG.cmpSelf) add('_self', '', CFG.cmpSelf, o => (o.set(110, 28, 12), true), 'near') }
   if (build.on) { } else if (S.level === 'ship') for (const m of MODULES) { if (S.cmp && !CFG.cmpLab.includes(m.id)) continue; if (!models[m.id] || !INFO[m.id]) continue; if (m.id === AX) continue; add(m.id, IDS.indexOf(m.id) + 1, INFO[m.id].name, o => { const q = models[m.id]; o.set(q.root.position.x, m.r * .8, m.r * .3); return true }) }
   else if (I) {
     I.parts.forEach((p, i) => { const c = S.code; if (['spine', 'collar'].includes(p.id) && S.part !== p.id) return; add(p.id, i + 1, p.name, o => { const q = models[c]; if (!q?.ready) return false; const a = q.anchor(p.id, o); if (!a) return false; return S.part === p.id || S.cut || cur.explode > .12 || S.level === 'detail' || q.anchors[p.id].ext }) })
@@ -170,13 +179,13 @@ function buildLabels() {
 function drawLabels() {
   const W = stage.w - stage.shift.z, T = stage.shift.y + 14, B = stage.h - stage.shift.w - 26, on = S.labels && !(S.level === 'ship' && S.flow && 0), phone = innerWidth <= 820, vis = []
   for (const l of labs) {
-    let ok = on && l.get(v3); if (ok && phone && l.id !== S.part && l.id !== '_det') ok = false; if (ok) { v3.project(stage.cam); l.x = (v3.x * .5 + .5) * stage.w; l.py = (-v3.y * .5 + .5) * stage.h; ok = v3.z < 1 && l.x > 8 && l.x < W - 8 && l.py > 40 && l.py < stage.h - stage.shift.w }
+    let ok = on && l.get(v3); if (ok && phone && l.id !== S.part && l.id !== '_det' && l.cls !== 'near') ok = false; if (ok) { v3.project(stage.cam); l.x = (v3.x * .5 + .5) * stage.w; l.py = (-v3.y * .5 + .5) * stage.h; ok = v3.z < 1 && l.x > 8 && l.x < W - 8 && l.py > 40 && l.py < stage.h - stage.shift.w }
     l.el.style.visibility = l.ln.style.visibility = l.pt.style.visibility = ok ? '' : 'hidden'; if (ok) vis.push(l)
   }
   if (build.on && !build.code) { for (const l of vis) { l.tx = clampN(l.x - l.w / 2, 10, W - l.w - 10); l.ty = l.py - 74 < T + 34 ? l.py + 46 : l.py - 74 } vis.sort((a, b) => a.x - b.x); for (let i = 1; i < vis.length; i++) for (let j = 0; j < i; j++) if (vis[i].tx < vis[j].tx + vis[j].w + 8 && Math.abs(vis[i].ty - vis[j].ty) < 28) vis[i].ty = vis[j].ty - 30; for (const l of vis) put(l, l.x, l.py, clampN(l.x, l.tx + 8, l.tx + l.w - 8), l.ty > l.py ? l.ty + 2 : l.ty + 26, true); return }
   if (S.level === 'ship' || phone) {      // 全船：上方兩排
     vis.sort((a, b) => a.x - b.x); const rows = []; const top = Math.max(T + 20, Math.min(...vis.filter(l => l.cls !== 'near').map(l => l.py), 900) - 150)
-    for (const l of vis) { if (l.cls === 'near') { l.tx = Math.max(10, l.x - 12); l.ty = l.py - 62; put(l, l.x, l.py, l.tx + 11, l.ty + 24, true); continue } let r = 0, x = Math.min(W - l.w - 10, Math.max(10, l.x - 12)); while (rows[r] !== undefined && x < rows[r] + 14) r++; rows[r] = x + l.w; l.tx = x; l.ty = top + r * 29; put(l, l.x, l.py, l.tx + 11, l.ty + 24, true) } return
+    for (const l of vis) { if (l.cls === 'near') { l.tx = Math.max(10, Math.min(W - l.w - 14, l.x - 12)); l.ty = l.py - 62; for (let k = 0; k < 8; k++) { const o = vis.find(q => q !== l && q.cls === 'near' && q.pl === fr && Math.abs(q.ty - l.ty) < 27 && l.tx < q.tx + q.w + 8 && q.tx < l.tx + l.w + 8); if (!o) break; l.ty = o.ty - 28 } l.pl = fr; put(l, l.x, l.py, l.tx + 11, l.ty + 24, true); continue } let r = 0, x = Math.min(W - l.w - 10, Math.max(10, l.x - 12)); while (rows[r] !== undefined && x < rows[r] + 14) r++; rows[r] = x + l.w; l.tx = x; l.ty = top + r * 29; put(l, l.x, l.py, l.tx + 11, l.ty + 24, true) } return
   }
   const cx = vis.reduce((s, l) => s + l.x, 0) / (vis.length || 1), side = [[], []]; vis.sort((a, b) => a.x - b.x).forEach((l, i) => side[i < vis.length / 2 ? 0 : 1].push(l))
   side.forEach((a, s) => { a.sort((p, q) => p.py - q.py); const h = 32, n = a.length; if (!n) return; let y = a.map(l => l.py); for (let k = 0; k < 24; k++) { for (let i = 1; i < n; i++) { const o = h - (y[i] - y[i - 1]); if (o > 0) { y[i] += o / 2; y[i - 1] -= o / 2 } } y[0] = Math.max(T, y[0]); y[n - 1] = Math.min(B, y[n - 1]) } for (let i = 1; i < n; i++) y[i] = Math.max(y[i], y[i - 1] + h * .82)
@@ -194,18 +203,21 @@ function hitInfo(P) {      // 點到的零件 → 可前往的目標
 }
 function pickAt(x, y) { for (const o of Object.values(models)) o.syncProxy(); return Model.byId.get(stage.pick(x, y)) }
 function act(t) {
-  const d = t.dataset; if (d.ship) return d.ship !== CFG.key && void (location.href = location.pathname + (d.ship === 'beiming' ? '?ship=beiming' : ''))
+  const d = t.dataset; if ('ruler' in d) return void toggleRuler(!S.ruler); if (d.rk) return void ruler.to(+d.rk); if (d.ship) return d.ship !== CFG.key && void (location.href = location.pathname + (d.ship === 'changdu' ? '' : `?ship=${d.ship}`))
   if ('build' in d) return void startBuild(d.build || null); if ('bexit' in d) return void endBuild(); if (d.bstep) return seekBuild(+d.bstep, true); if ('bmod' in d) return void startBuild(d.bmod || null, d.bmod ? 0 : S.bT ?? 0)
+  if (build.on && t.closest?.('#crumb')) { S.bT = null; if (d.mod === build.code || 'part' in d) return void endBuild(); if (d.mod) return void go({ level: 'module', code: d.mod }) }
   if (build.on && d.mod) { if (build.code) startBuild(d.mod); else { const k = d.mod === AX ? CFG.axisStage : STAGES.findIndex(s => s.do?.some(q => q[0] === d.mod)); if (k >= 0) seekBuild(k, true) } return }
-  if ('cmp' in d) compare(); else if ('home' in d) { if (S.cmp) compare(); go({ level: 'ship' }) } else if ('flow' in d) { S.flow = d.flow || null; flows.set(FLOWS.find(f => f.id === S.flow), offsets()); if (S.flow && S.cut) S.cut = false; ui() }
-  else if (d.det) go({ level: 'detail', code: d.det }); else if (d.mod) go({ level: 'module', code: d.mod }); else if ('part' in d) { const same = S.part === d.part; S.part = d.part || null; go({ level: S.level, code: S.code, part: S.part }, { keep: same }); if (!S.part) fly(defaultView(), 1.1) }
+  if ('cmp' in d) compare(); else if ('home' in d) { S.bT = null; if (S.cmp) compare(); go({ level: 'ship' }) } else if ('flow' in d) { S.flow = d.flow || null; flows.set(FLOWS.find(f => f.id === S.flow), offsets()); if (S.flow && S.cut) S.cut = false; ui() }
+  else if (d.det) openDet(d.det); else if (d.mod) { S.bT = null; go({ level: 'module', code: d.mod }) } else if ('part' in d) { const same = S.part === d.part; S.part = d.part || null; go({ level: S.level, code: S.code, part: S.part }, { keep: same }); if (!S.part) fly(defaultView(), 1.1) }
 }
+/** 打開特寫或施工機器；從建造過程點進來的，記住剛剛看到哪裡 */
+function openDet(code) { if (build.on && !build.code) S.bT = build.T; else if (!(isBot(S.code) && isBot(code))) S.bT = null; go({ level: 'detail', code }) }
 const offsets = () => Object.fromEntries(IDS.filter(i => models[i] && i !== AX).map(i => [i, spread(i, S.explode)]))
 const spread = (i, e) => { const k = IDS.indexOf(i); return ((IDS.length - 2) / 2 - k) * 30 * Math.min(1, e * 1.6) }
 function bind() {
-  addEventListener('resize', () => { stage.resize(); layout() }); new ResizeObserver(layout).observe($('#tools'))
-  document.addEventListener('click', e => { const t = e.target.closest('[data-mod],[data-part],[data-det],[data-flow],[data-home],[data-cmp],[data-build],[data-bexit],[data-bstep],[data-bmod],[data-ship]'); if (t && !t.closest('#labels')) act(t) }); bindBuild(); $('#home').onclick = () => { if (build.on) endBuild(true); else if (S.cmp) compare(); else { go({ level: 'ship' }); if (S.explode) setExplode(0); else fly(defaultView(), 1.4) } }; $('#cmp').onclick = compare
-  $('#labels').addEventListener('click', e => { const l = labs[e.target.closest('.lb')?.dataset.l]; if (!l) return; if (build.on) { if (!build.code && models[l.id]) openPart(l.id); return } if (S.cmp && !models[l.id]) return; if (l.id === '_det') go({ level: 'detail', code: detOf(S.code).id }); else if (S.level === 'ship') go({ level: 'module', code: l.id }); else act({ dataset: { part: l.id } }) })
+  for (const e of ['hashchange', 'popstate']) addEventListener(e, () => location.reload()); addEventListener('resize', () => { stage.resize(); layout() }); new ResizeObserver(layout).observe($('#tools'))
+  document.addEventListener('click', e => { const t = e.target.closest('[data-mod],[data-part],[data-det],[data-flow],[data-home],[data-cmp],[data-build],[data-bexit],[data-bstep],[data-bmod],[data-ship],[data-ruler],[data-rk]'); if (t && !t.closest('#labels')) act(t) }); bindBuild(); $('#home').onclick = () => { if (build.on) endBuild(true); else if (S.cmp) compare(); else { go({ level: 'ship' }); if (S.explode) setExplode(0); else fly(defaultView(), 1.4) } }; $('#cmp').onclick = compare
+  $('#labels').addEventListener('click', e => { const l = labs[e.target.closest('.lb')?.dataset.l]; if (!l) return; if (build.on) { if (!build.code) { const r = tagGo(l.id); if (isBot(r)) openDet(r); else if (r) openPart(r) } return } if (S.cmp && !models[l.id]) return; if (l.id === '_det') go({ level: 'detail', code: detOf(S.code).id }); else if (S.level === 'ship') go({ level: 'module', code: l.id }); else act({ dataset: { part: l.id } }) })
   $('#labels').addEventListener('pointerover', e => { const l = labs[e.target.closest('.lb')?.dataset.l]; if (l) setHover(S.level === 'ship' ? l.id : l.id, null) }); $('#labels').addEventListener('pointerout', () => setHover(null))
   $('#strip').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(e.target.closest('[data-mod]')) } }); $('#strip').addEventListener('pointerover', e => { const g = e.target.closest('[data-mod]'); if (g && S.level === 'ship') setHover(g.dataset.mod) }); $('#strip').addEventListener('pointerout', () => setHover(null))
   $('#panel').addEventListener('pointerover', e => { const t = e.target.closest('.pl [data-part],.pl [data-mod],.steps [data-mod]'); setHover(t ? t.dataset.part ?? t.dataset.mod : null) }); $('#panel').addEventListener('pointerleave', () => setHover(null))
@@ -213,7 +225,7 @@ function bind() {
   $('#exr').addEventListener('change', () => { if (S.explode > .35) { const f = fitNow(stage.cam.position.clone().sub(stage.ctl.target).normalize()); if (f) fly(f, .9) } })
   $('#cut').onclick = () => { S.cut = !S.cut; if (S.cut && S.level === 'ship') idle(true); if (S.cut && S.flow) act({ dataset: { flow: '' } }); ui(); lights(); fly(defaultView(), 1.3) }
   $('#spin').onclick = () => { S.spin = !S.spin; bar() }; $('#lab').onclick = () => { S.labels = !S.labels; bar() }; $('#bg').onclick = () => { const k = S.level === 'detail' ? 'detail' : 'space'; S.paper[k] = !S.paper[k]; bar() }
-  addEventListener('keydown', e => { if (build.on) { if (e.key === 'Escape') endBuild(); else if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); playBuild() } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); seekBuild(build.idx + (e.key === 'ArrowRight' ? 1 : -1)) } return } if (e.target.matches('input') && e.key.startsWith('Arrow')) return; if (e.key === 'Escape') { if (S.part) act({ dataset: { part: '' } }); else if (S.level === 'detail') go({ level: 'module', code: INFO[S.code].host }); else if (S.level === 'module') go({ level: 'ship' }); else if (S.flow) act({ dataset: { flow: '' } }) } else if (S.level === 'module' && !S.part && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const L = IDS.filter(i => models[i] && INFO[i]), i = L.indexOf(S.code); go({ level: 'module', code: L[(i + (e.key === 'ArrowRight' ? 1 : -1) + L.length) % L.length] }) } })
+  addEventListener('keydown', e => { if (S.ruler) { if (e.key === 'Escape') toggleRuler(false); else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); ruler.to(ruler.i + (e.key === 'ArrowRight' ? 1 : -1)) } return } if (build.on) { if (e.key === 'Escape') endBuild(); else if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); playBuild() } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); seekBuild(build.idx + (e.key === 'ArrowRight' ? 1 : -1)) } return } if (e.target.matches('input') && e.key.startsWith('Arrow')) return; if (e.key === 'Escape') { if (S.part) act({ dataset: { part: '' } }); else if (S.level === 'detail') { if (S.bT != null) startBuild(null, S.bT); else go({ level: 'module', code: INFO[S.code].host }) } else if (S.level === 'module') go({ level: 'ship' }); else if (S.flow) act({ dataset: { flow: '' } }) } else if (S.level === 'module' && !S.part && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const L = IDS.filter(i => models[i] && INFO[i]), i = L.indexOf(S.code); go({ level: 'module', code: L[(i + (e.key === 'ArrowRight' ? 1 : -1) + L.length) % L.length] }) } })
   const c = $('#gl'); let dn = null, mv = null, moved = false
   c.addEventListener('pointerdown', e => { dn = [e.clientX, e.clientY]; moved = false }); c.addEventListener('pointermove', e => { mv = [e.clientX, e.clientY]; if (dn && Math.hypot(mv[0] - dn[0], mv[1] - dn[1]) > 5) moved = true; S.mouse = dn ? null : mv }); c.addEventListener('pointerleave', () => { S.mouse = null; setHover(null) })
   addEventListener('pointerup', e => { const d = dn; dn = null; if (!d || moved || e.target !== c || !ready) return; const h = hitInfo(pickAt(e.clientX, e.clientY)); if (h && !h.go) return; if (build.on) { if (h && !build.code) openPart(h.go.code); return } if (h) { if (S.level === 'ship') go(h.go); else { S.part = h.go.part === S.part ? null : h.go.part; go({ ...h.go, part: S.part }, { keep: true }) } } else if (S.part) act({ dataset: { part: '' } }) })
@@ -227,7 +239,7 @@ const proxiesOf = key => { if (!key) return []; const out = []; for (const o of 
 // ------------------------------------------------------------ 每格
 let last = 0, slow = 0, fr = 0
 function loop(ms) {
-  requestAnimationFrame(loop); const dt = Math.min(.1, (ms - last) / 1000 || .016), raw = ms - last; last = ms; step(dt); stage.render(dt); drawLabels(); document.body.classList.toggle('moving', S.level === 'module' && slide.f < .93); fr++
+  requestAnimationFrame(loop); const dt = Math.min(.1, (ms - last) / 1000 || .016), raw = ms - last; last = ms; if (S.ruler) { ruler.draw(dt); return } step(dt); stage.render(dt); drawLabels(); document.body.classList.toggle('moving', S.level === 'module' && slide.f < .93); fr++
   if (fr > 90 && !document.hidden && raw < 400) { slow = slow * .97 + raw * .03; if (slow > 34 && stage.q.dpr > 1) { stage.setQuality(1, true); slow = 16; fr = 0 } else if (slow > 42 && stage.q.ao) { stage.setQuality(1, false); slow = 16; fr = 0 } }
 }
 function step(dt) {
@@ -243,7 +255,7 @@ function step(dt) {
   }
   if (build.on) { build.angA = cur.spinA; build.angB = cur.spinB; if (build.apply(dt)) ch = true }
   if (models[XC]) models[XC].root.visible = S.cmp && S.level === 'ship'
-  if (det && models[S.code]?.ready && models[S.code].pose(cur.explode, S.cut, 0)) ch = true
+  if (det && !build.on && models[S.code]?.ready && models[S.code].pose(cur.explode, S.cut, 0)) ch = true
   const objs = Object.values(models).reduce((s, o) => s + o.objs.length, 0); if (ch || objs !== stage._n) { stage._n = objs; stage.sd = 3; if (build.on ? fr % 8 === 0 : S.level !== 'ship' || fr % 3 === 0) stage.shadowDirty = 1 } else if (stage.sd > 0) { if (!--stage.sd) stage.shadowDirty = 1 } else if (spin && fr % 6 === 0) stage.shadowDirty = 1
   const pp = det ? S.paper.detail : S.paper.space; cur.paper += ((pp ? 1 : 0) - cur.paper) * (det ? 1 : k); stage.skyU.paper.value = cur.paper; const U = stage.focus.uniforms
   cur.dim += ((S.part && S.level !== 'ship' ? 1 : 0) - cur.dim) * k; cur.odim += ((S.flow ? 1 : 0) - cur.odim) * k; U.get('dim').value = cur.dim * .82; U.get('odim').value = cur.odim * .8; flows.op.value = cur.odim
@@ -254,10 +266,13 @@ function step(dt) {
 const ms = () => performance.now(), UP = new THREE.Vector3(0, 1, 0)
 
 // ------------------------------------------------------------ 建造過程
+const BOTTAG = BOTS.length ? { seed0: 'R01', child0: 'R01', bee: 'R03', sail: 'R04', beetle: 'R05', spiderA: 'R06', spiderC: 'R06', proto: 'R08', dwarf: 'R08', pulsar: 'N10', rescue: 'N03' } : {}
+/** 建造標籤點下去要去哪裡：艙段組裝、施工機器，或沒有 */
+const tagGo = k => BOTTAG[k] ?? (IDS.includes(k.split(':')[0]) ? k.split(':')[0] : null)
 const howCard = (code, t, d) => `<button class="how2" data-build="${code ?? ''}"><b>${t}</b><span>${d}</span></button>`
 async function startBuild(code = null, T = 0) {
-  const tk = startBuild.t = (startBuild.t ?? 0) + 1; if (build.on && !build.code && code) S.bT = build.T
-  if (build.on) quitBuild(); if (S.level !== (code ? 'module' : 'ship') || S.code !== code) await go(code ? { level: 'module', code } : { level: 'ship' }); if (tk !== startBuild.t) return
+  const tk = startBuild.t = (startBuild.t ?? 0) + 1; if (build.on && !build.code && code) S.bT = build.T; if (!build.on) build.page = isBot(code) && S.level === 'detail'; else if (!build.code) build.page = false
+  if (build.on) quitBuild(); const lv = code ? isBot(code) ? 'detail' : 'module' : 'ship'; if (S.level !== lv || S.code !== code) await go(code ? { level: lv, code } : { level: 'ship' }); if (tk !== startBuild.t) return
   Object.assign(S, { part: null, flow: null, cmp: false, explode: 0, cut: !!code }); flows.set(null); cur.explode = 0
   if (!code && !build.ob) { const n = build.X.size(['ext']); let k = 0; const b = $('#busy'); b.hidden = false; try { await build.loadYard(q => { k += q; b.firstChild.style.width = `${k / n * 100}%`; b.lastChild.textContent = `載入${CFG.yardName} ${(k / 1e6).toFixed(1)} / ${(n / 1e6).toFixed(1)} MB` }) } finally { b.hidden = true } if (tk !== startBuild.t) return }
   build.enter(code); build.seek(T); build.play = !reduce; if (reduce) build.T = build.idx + .92; onStage(); if (!code) warm()
@@ -278,7 +293,7 @@ async function ensure() {      // 這一步需要的內部模型先載好，時�
 function trickle() { for (const k in mats.tex) { const t = mats.tex[k]; if (!t._up && t.image?.complete && t.image.width) { t._up = true; stage.r.initTexture(t); return } } }
 function onStage() {
   build.busy = false; ensure(); const st = build.stageNow; history.replaceState(null, '', `#build${build.code ? '-' + build.code : ''}${build.idx ? '.' + (build.idx + 1) : ''}`); ui(); layout(); lights()
-  if (build.code) { stage.frameLight(new THREE.Vector3(models[build.code].x0, 0, 0), Math.max(POS[build.code].len, POS[build.code].r * 2) * .95); if (!build.idx || !onStage.m) fly(defaultView(), 1.4); onStage.m = true }
+  if (build.code) { stage.frameLight(new THREE.Vector3(models[build.code].x0, 0, 0), POS[build.code] ? Math.max(POS[build.code].len, POS[build.code].r * 2) * .95 : radius(models[build.code]) * 1.35); if (!build.idx || !onStage.m) { const v = defaultView(); fly(isBot(build.code) ? { ...v, r: v.r * 1.22 } : v, 1.4) } onStage.m = true }
   else { onStage.m = false; const v = st.view; stage.frameLight(new THREE.Vector3(v.target[0], v.target[2], -v.target[1]), st.light); fly(pose(v), 2.4) }
 }
 function seekBuild(i, play) { build.seek(clampN(i, 0, build.stages.length - 1) + (reduce ? .92 : 0)); if (play && !reduce) build.play = true; onStage() }
@@ -286,7 +301,7 @@ function playBuild() { if (build.T >= build.stages.length - .01) return seekBuil
 function openPart(code) { S.bT = build.code ? S.bT : build.T; startBuild(code) }
 function quitBuild() { build.leave(); lights(); onStage.m = false }
 /** 結束：從艙段組裝回到它的來處 */
-function endBuild(home) { const code = build.code, T = S.bT; startBuild.t = (startBuild.t ?? 0) + 1; if (code && T != null && !home) { S.bT = null; return void startBuild(null, T) } S.bT = null; quitBuild(); S.cut = !!code && !home; if (code && home) return void go({ level: 'ship' }); history.replaceState(null, '', code ? `#${code}` : location.pathname + location.search); ui(); layout(); arrange(); fly(defaultView(), 1.8); if (!code) idle() }
+function endBuild(home) { const code = build.code, T = S.bT; startBuild.t = (startBuild.t ?? 0) + 1; if (code && T != null && !home && !build.page) { S.bT = null; return void startBuild(null, T) } if (!build.page || home) S.bT = null; quitBuild(); S.cut = !!code && !home && !isBot(code); if (code && home) return void go({ level: 'ship' }); history.replaceState(null, '', code ? `#${code}` : location.pathname + location.search); ui(); layout(); arrange(); fly(defaultView(), 1.8); if (!code) idle() }
 function buildBar() {
   const n = build.stages.length, r = $('#btr'), p = $('#btp'); r.max = n; if (document.activeElement !== r || build.play) r.value = build.T; r.style.setProperty('--v', `${build.T / n * 100}%`); r.style.setProperty('--n', n); const end = build.T >= n - .01
   const t = build.play ? '暫停' : end ? '重播' : '播放'; if (p.textContent !== t) p.textContent = t; $('#bty').textContent = build.code ? `${build.idx + 1} / ${n}` : `第 ${build.year().toLocaleString('en-US')} 年`; $('#bts').textContent = `${build.speed}×`
@@ -294,13 +309,13 @@ function buildBar() {
 }
 function buildPanel(I) {
   const i = build.idx, st = build.stageNow
-  if (build.code) return `<button class="back" data-bexit>‹ ${S.bT != null ? '回到全船建造' : esc(I.name)}</button><h2 class="bh">${esc(I.name)}怎麼組裝</h2><ol class="bs">${STEPS[build.code].map((s, k) => `<li class="${k === i ? 'on' : k < i ? 'ok' : ''}"><button data-bstep="${k || '0.0'}"><i>${k + 1}</i><b>${esc(s.n)}</b></button>${k === i ? `<p>${esc(s.d)}</p>` : ''}</li>`).join('')}</ol><p class="note">近側外殼先拿掉，裝到最後才會合上。</p><div class="nav">${nb(-1)}${nb(1)}</div>`
-  return `<button class="back" data-bexit>‹ 結束建造過程</button><h2>${i + 1}. ${esc(st.n)}</h2><p class="tag">第 ${(st.y[0] || 1).toLocaleString('en-US')}–${st.y[1].toLocaleString('en-US')} 年</p><p>${esc(st.d)}</p><h3>為什麼現在做</h3><p>${esc(st.w)}</p>${stats(st.f)}${(st.see ? [...new Set([st.see, ...(st.out ? [] : st.do.map(d => d[0] === 'spine' ? AX : d[0]))])] : []).map(c => `<button class="how2" data-bmod="${c}"><b>${esc(INFO[c].name)}怎麼組裝</b><span>${STEPS[c].length} 個步驟，一層一層看</span></button>`).join('')}
+  if (build.code) return `<button class="back" data-bexit>‹ ${S.bT != null && !build.page ? '回到全船建造' : esc(I.name)}</button><h2 class="bh">${esc(I.name)}怎麼組裝</h2><ol class="bs">${STEPS[build.code].map((s, k) => `<li class="${k === i ? 'on' : k < i ? 'ok' : ''}"><button data-bstep="${k || '0.0'}"><i>${k + 1}</i><b>${esc(s.n)}</b></button>${k === i ? `<p>${esc(s.d)}</p>` : ''}</li>`).join('')}</ol>${isBot(build.code) ? '' : '<p class="note">近側外殼先拿掉，裝到最後才會合上。</p>'}<div class="nav">${nb(-1)}${nb(1)}</div>`
+  return `<button class="back" data-bexit>‹ 結束建造過程</button><h2>${i + 1}. ${esc(st.n)}</h2><p class="tag">第 ${(st.y[0] || 1).toLocaleString('en-US')}–${st.y[1].toLocaleString('en-US')} 年</p><p>${esc(st.d)}</p><h3>為什麼現在做</h3><p>${esc(st.w)}</p>${stats(st.f)}${(st.see ? [...new Set([st.see, ...(st.out ? [] : st.do.map(d => d[0] === 'spine' ? AX : d[0]))])] : []).map(c => `<button class="how2" data-bmod="${c}"><b>${esc(INFO[c].name)}怎麼組裝</b><span>${STEPS[c].length} 個步驟，一層一層看</span></button>`).join('')}${botGrid(st.bots, '這一步用到的機器', '點進去可以拆開看')}
     <h3>${CFG.years.toLocaleString('en-US')} 年工期 <small>點一下跳到那一段</small></h3><ol class="gt">${STAGES.map((s, k) => `<li><button data-bstep="${k || '0.0'}" class="${k === i ? 'on' : ''}"><span>${k + 1}. ${esc(s.n)}</span><em style="--a:${s.y[0] / CFG.years * 100}%;--b:${(s.y[1] - s.y[0]) / CFG.years * 100}%"></em></button></li>`).join('')}</ol><p class="note">年份與數量是依船的設定推算出來的科幻情節，沒有真實工程依據。</p>`
 }
-const nb = d => { const L = IDS, k = L[(L.indexOf(build.code) + d + L.length) % L.length]; return `<button data-bmod="${k}">${d < 0 ? '上' : '下'}一段<br><b>${esc(INFO[k].name)}</b></button>` }
+const nb = d => { const L = isBot(build.code) ? BOTS : IDS, k = L[(L.indexOf(build.code) + d + L.length) % L.length]; return `<button data-bmod="${k}">${d < 0 ? '上' : '下'}一${isBot(k) ? '台' : '段'}<br><b>${esc(INFO[k].name)}</b></button>` }
 function bindBuild() {
-  $('#how').onclick = () => startBuild(S.level === 'module' ? S.code : null); $('#btp').onclick = playBuild; $('#btb').onclick = () => seekBuild(build.idx - (build.T - build.idx < .25 ? 1 : 0), true); $('#btn').onclick = () => seekBuild(build.idx + 1, true); $('#btx').onclick = () => endBuild(); $('#bts').onclick = () => { build.speed = { 1: 2, 2: .5, .5: 1 }[build.speed]; buildBar() }
+  $('#how').onclick = () => startBuild(S.level === 'ship' ? null : S.code); $('#btp').onclick = playBuild; $('#btb').onclick = () => seekBuild(build.idx - (build.T - build.idx < .25 ? 1 : 0), true); $('#btn').onclick = () => seekBuild(build.idx + 1, true); $('#btx').onclick = () => endBuild(); $('#bts').onclick = () => { build.speed = { 1: 2, 2: .5, .5: 1 }[build.speed]; buildBar() }
   let was = false; const r = $('#btr'); r.addEventListener('pointerdown', () => { was = build.play; build.play = false }); r.addEventListener('input', () => { const a = build.idx; build.T = clampN(+r.value, 0, build.stages.length - 1e-4); build.jump = true; if (build.idx !== a) onStage(); buildBar() }); r.addEventListener('change', () => { if (was) build.play = true; was = false; r.blur(); buildBar() })
 }
 boot().catch(e => { console.error(e); $('#lt').textContent = `載入失敗：${e.message}` })

@@ -4,7 +4,7 @@ H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
 A = sys.argv[sys.argv.index('--') + 1:]
 import shiplib as S
 code = A[0]; t = time.time(); S.reset(code)
-f = os.path.join(H, 'details' if code[0] in 'DE' else 'modules', code + '.py'); runpy.run_path(f)
+f = os.path.join(H, 'details' if code[0] in 'DEFR' else 'modules', code + '.py'); runpy.run_path(f)
 print(f'BUILD {code} {time.time()-t:.1f}s, objects {len(S.ST.objs)}')
 def opt(k, d=None):
     if k not in A: return None

@@ -52,7 +52,7 @@ export class Build {
   groups(code) {
     const m = this.models[code]; if (!m?.ready) return []; if (m._bg?.n === m.objs.length) return m._bg; const st = STEPS[code], by = st.map(() => []), sk = []
     for (const o of m.objs) { let k = st.findIndex(s => s.p.some(q => { const [a, b] = q.split(':'); return a === o.part && (!b || o.name.startsWith(b)) })); if (k < 0) k = st.length - 1; (o.part === 'spine' || o.part === 'collar' ? sk : by[k]).push(o) }
-    const out = by.map((objs, i) => ({ m, code, objs, step: i, fx: st[i].fx, hot: st[i].fx === 'grow' || /ground|water|climate|lake|ice|plasma|fuel|hole|disc|jet|mix|plume|hydrogen|land|ocean/.test(st[i].p.join()) ? 0 : 1, ...(objs.length ? this.bounds(objs, m) : {}) })).filter(g => g.objs.length); for (const g of out) if (g.fx === 'mid') { const c = (g.x0 + g.x1) / 2; g.x1 = (g.x1 - g.x0) / 2; g.x0 = c }
+    const out = by.map((objs, i) => ({ m, code, objs, step: i, fx: st[i].fx, hot: st[i].fx === 'grow' || /ground|water|climate|lake|ice|plasma|fuel|hole|disc|jet|mix|plume|hydrogen|land|ocean|star|dwarf|beam|field|human|stream/.test(st[i].p.join()) ? 0 : 1, ...(objs.length ? this.bounds(objs, m) : {}) })).filter(g => g.objs.length); for (const g of out) if (g.fx === 'mid') { const c = (g.x0 + g.x1) / 2; g.x1 = (g.x1 - g.x0) / 2; g.x0 = c }
     if (sk.length) out.push({ m, code, objs: sk, step: 0, fx: 'x', hot: 1, skin: true, ...this.bounds(sk, m) }); out.n = m.objs.length; return m._bg = out
   }
   /** 算出每一組在目前時間軸上的起訖 */
@@ -197,7 +197,7 @@ export class Build {
   enter(code) { this.on = true; this.code = code ?? null; this._pn = null; this.cutK = code ? { [code]: 1 } : {}; this.yard.visible = !code; this.jump = this.snap = true }
   leave() {
     this.on = false; this.play = false; this.yard.visible = false; if (this.sk) this.sk.m.visible = false
-    for (const c of IDS) { const m = this.models[c]; if (!m) continue; for (const o of m.objs) { for (const q of o.meshes) { if (q.userData.mat) q.material = q.userData.mat; q.customDepthMaterial = undefined; q.visible = true } o.grp.position.set(0, 0, 0); o.grp.updateMatrix(); o._mv = false } m.explode = -1; m.cut = null; m.angle = NaN }
+    for (const c of new Set([...IDS, this.code])) { const m = this.models[c]; if (!m) continue; for (const o of m.objs) { for (const q of o.meshes) { if (q.userData.mat) q.material = q.userData.mat; q.customDepthMaterial = undefined; q.visible = true } o.grp.position.set(0, 0, 0); o.grp.updateMatrix(); o._mv = false } m.explode = -1; m.cut = null; m.angle = NaN }
   }
   seek(T) { this.T = clamp(T, 0, this.stages.length - 1e-4); this.jump = this.snap = true }
   tick(dt) { if (!this.play || this.wait) return false; const a = this.idx; this.T += dt * this.speed / this.secs; if (this.T >= this.stages.length) { this.T = this.stages.length - 1e-4; this.play = false } return this.idx !== a || !this.play }
